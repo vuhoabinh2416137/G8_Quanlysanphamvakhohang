@@ -1,0 +1,109 @@
+@startuml ui-navigation-diagram
+!theme plain
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 12
+skinparam backgroundColor #FEFEFE
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam nodesep 35
+skinparam ranksep 50
+skinparam ArrowColor #475569
+skinparam ArrowFontSize 11
+skinparam ArrowFontColor #1E293B
+
+title Sơ đồ Điều hướng Cửa sổ Giao diện (Window Navigation Diagram)\nHệ thống Quản lý Vật tư & Kho hàng Nội bộ Tổ chức — 04 Vai trò RBAC & 07 Ca sử dụng Cốt lõi
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #334155
+    FontColor #0F172A
+}
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #94A3B8
+    FontColor #1E293B
+    FontStyle bold
+}
+
+' ===== TẦNG 1: XÁC THỰC & TRANG CHỦ =====
+together {
+    rectangle "**SCR-00: Đăng nhập & Xác thực JWT**\n(/login — BCrypt + JWT Token)" as SCR_LOGIN #DBEAFE;line:1D4ED8
+    rectangle "**Modal: Đổi mật khẩu lần đầu**\n(Bắt buộc khi firstLogin = true — BR40)" as MOD_PWD #E2E8F0;line:475569
+}
+
+rectangle "**SCR-HUB: Dashboard Tổng quan** (/dashboard)\n• Thẻ KPI: Tổng VT, Tổng tồn kho, Cảnh báo tồn thấp (Đỏ), Phiếu CHO_DUYET\n• Chuông thông báo & Hàng đợi thao tác nhanh • Sidebar lọc động theo Vai trò RBAC" as SCR_DASH #BFDBFE;line:1E40AF
+
+SCR_LOGIN -right-> MOD_PWD : [Lần đầu đăng nhập]
+MOD_PWD -down-> SCR_DASH : [Đổi MK thành công]
+SCR_LOGIN -down-> SCR_DASH : [JWT hợp lệ]
+
+' ===== TẦNG 2: QUẢN TRỊ, DANH MỤC & CẤP PHÁT =====
+package "F1 & F2 — Quản trị & Danh mục Nền tảng" as PKG_F12 {
+    rectangle "**SCR-01 (UC01): Quản trị Người dùng & RBAC**\n(/admin/users — [Admin])\n• Hồ sơ Nhân sự & Phòng ban (BR30, BR39)\n• Cấp / Khóa Tài khoản (BR03)\n• Ma trận 4 Vai trò & Quyền hạn (BR02)\n• Nhật ký Kiểm toán AuditLog (BR08)" as SCR_UC01 #FEE2E2;line:B91C1C
+
+    rectangle "**SCR-02 (UC02): Danh mục & Hồ sơ Vật tư**\n(/materials — [QL Kho: R/W] | [Khác: Read])\n• Cây Danh mục 2 cấp (BR11)\n• Lưới Vật tư & Tìm kiếm đa tiêu chí (BR04)\n• Ngưỡng tồn Min/Max (BR06) & Định vị kệ" as SCR_UC02 #D1FAE5;line:047857
+}
+
+package "F3 — Yêu cầu & Phê duyệt Cấp phát" as PKG_F3 {
+    rectangle "**SCR-03 (UC03): Lập & Theo dõi Yêu cầu**\n(/requests/my — [Phòng ban])\n• Tạo phiếu YC-YYYYMMDD-XXX (BR32)\n• Kiểm tra Hạn mức kỳ (BR35)\n• Theo dõi CHO_DUYET → HOAN_THANH" as SCR_UC03 #FEF3C7;line:B45309
+
+    rectangle "**SCR-04 (UC04): Thẩm định & Phê duyệt**\n(/approvals — [QL Kho])\n• Hàng đợi CHO_DUYET & Đối soát tồn\n• Duyệt toàn phần / Một phần (BR38)\n• Modal Từ chối ≥ 10 ký tự (BR37)" as SCR_UC04 #D1FAE5;line:047857
+}
+
+SCR_UC01 -[hidden]right- SCR_UC02
+SCR_UC02 -[hidden]right- SCR_UC03
+SCR_UC03 -[hidden]right- SCR_UC04
+
+SCR_DASH --> SCR_UC01 : [ROLE_ADMIN]
+SCR_DASH --> SCR_UC02 : [QL Kho (R/W)\nAdmin, PB, Thủ kho (R)]
+SCR_DASH --> SCR_UC03 : [ROLE_DEPT_STAFF]
+SCR_DASH --> SCR_UC04 : [ROLE_WAREHOUSE_MGR]
+
+SCR_UC03 -right-> SCR_UC04 : <<Gửi duyệt>>\nCHO_DUYET
+
+' ===== TẦNG 3: VẬN HÀNH KHO & KIỂM KÊ =====
+package "F4 & F5 — Vận hành Kho vận, Kiểm kê & Báo cáo" as PKG_F45 {
+    rectangle "**SCR-05 (UC05): Nhập kho & Điều chuyển**\n(/warehouse/inbound — [Thủ kho | QL Kho])\n• 3 nguồn: Phân bổ / Thu hồi / Chuyển đến\n• Gán vị trí Dãy-Kệ-Tầng-Ô & Thẻ kho\n• Điều chuyển Kho nguồn ↔ Kho đích (BR25)" as SCR_UC05 #EDE9FE;line:6D28D9
+
+    rectangle "**SCR-06 (UC06): Xuất kho & Bàn giao**\n(/warehouse/outbound — [Thủ kho | PB ký])\n• Kế thừa từ phiếu DA_DUYET (BR22)\n• Chống xuất âm (BR21) & Khóa kiểm kê (BR23)\n• Modal Ký Biên bản bàn giao & Cảnh báo đỏ" as SCR_UC06 #EDE9FE;line:6D28D9
+
+    rectangle "**SCR-07 (UC07): Kiểm kê & Báo cáo X-N-T**\n(/inventory-reports — [QL Kho | Thủ kho | Admin])\n• Mở phiên PKK & Chốt Snapshot + Khóa kho (BR26-27)\n• Nhập SL thực tế & Tự tính ChenhLech (BR28-29)\n• Báo cáo X-N-T (BR41) & Cấp phát Phòng ban" as SCR_UC07 #CFFAFE;line:0E7499
+}
+
+SCR_UC05 -[hidden]right- SCR_UC06
+SCR_UC06 -[hidden]right- SCR_UC07
+
+SCR_DASH --> SCR_UC05 : [Thủ kho / QL Kho]
+SCR_DASH --> SCR_UC06 : [Thủ kho / PB ký / QL Kho]
+SCR_DASH --> SCR_UC07 : [QL Kho / Thủ kho / Admin]
+
+SCR_UC02 ..> SCR_UC05 : Chọn VT & Vị trí kệ
+SCR_UC04 ..> SCR_UC06 : <<Sinh lệnh xuất>>\nDA_DUYET
+
+' ===== TẦNG 4: CHẾ ĐỘ HIỆN TRƯỜNG & KẾT XUẤT =====
+together {
+    rectangle "**SCR-PDA: Chế độ PDA Quét mã vạch**\n(/pda-scanner — Mobile 390px)\n• Nhập Barcode / Keyboard Wedge (NFR10)\n• Hỗ trợ Nhập, Xuất soạn hàng & Kiểm đếm" as SCR_PDA #E0E7FF;line:4338CA
+
+    rectangle "**SCR-PRINT: In Phiếu & Xuất Báo cáo**\n(/print-export — PDF / Excel .xlsx)\n• Phiếu Nhập (PNK), Xuất (PXK), Biên bản bàn giao\n• Biên bản Kiểm kê, Báo cáo X-N-T & Phòng ban" as SCR_EXPORT #DCFCE7;line:15803D
+}
+
+SCR_PDA -[hidden]right- SCR_EXPORT
+
+SCR_UC05 --> SCR_PDA : [Quét mã nhập]
+SCR_UC06 --> SCR_PDA : [Quét mã xuất]
+SCR_UC07 --> SCR_PDA : [Quét kiểm đếm]
+
+SCR_UC05 --> SCR_EXPORT : [In PNK]
+SCR_UC06 --> SCR_EXPORT : [In PXK & Biên bản]
+SCR_UC07 --> SCR_EXPORT : [Xuất Excel / PDF]
+
+legend right
+  |= Màu sắc |= Vai trò RBAC Chính (04 Roles) |
+  | <#FEE2E2> | **Admin** (ROLE_ADMIN) — Quản trị Người dùng & Xem Báo cáo |
+  | <#D1FAE5> | **Quản lý kho** (ROLE_WAREHOUSE_MGR) — Danh mục, Duyệt, Kiểm kê |
+  | <#FEF3C7> | **Đại diện Phòng ban** (ROLE_DEPT_STAFF) — Yêu cầu & Ký nhận |
+  | <#EDE9FE> | **Thủ kho / NV Kho** (ROLE_WAREHOUSE_STAFF) — Nhập, Xuất, PDA, Đếm |
+  | <#CFFAFE> | **Đa vai trò (F5)** — QL Kho chủ trì, Thủ kho kiểm đếm, Admin xem |
+endlegend
+
+@enduml

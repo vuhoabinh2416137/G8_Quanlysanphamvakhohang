@@ -1,0 +1,149 @@
+@startuml domain-cap-phat-xuat-kho
+!theme plain
+left to right direction
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 13
+skinparam classAttributeIconSize 0
+skinparam roundCorner 8
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 25
+skinparam ranksep 35
+
+title Mô hình Lĩnh vực (Domain Model): Quy trình Yêu cầu, Phê duyệt & Xuất kho Cấp phát (UC03 - UC04 - UC06)
+
+package "I - Chủ thể & Đơn vị (Party)" #EEF2FF {
+    class PhongBan <<entity>> {
+        - maPhongBan: String
+        - tenPhongBan: String
+        - dinhMucKyHienTai: Double
+        - chiPhiDaDung: Double
+        + kiemTraHanMucConLai(sl: Integer): Boolean
+    }
+
+    class NhanVien <<entity>> {
+        - maNV: String
+        - hoTen: String
+        - chucVu: String
+        - email: String
+    }
+}
+
+package "II - Yêu cầu & Phê duyệt (UC03, UC04)" #FFFBEB {
+    class YeuCauCapPhat <<transaction>> {
+        - maYeuCau: String
+        - ngayYeuCau: Date
+        - ngayDuyet: Date
+        - mucDichSuDung: String
+        - lyDoTuChoi: String
+        - trangThai: TrangThaiYeuCau
+        + guiYeuCau(): void
+        + pheDuyet(dsSLDuyet): void
+        + tuChoi(lyDo: String): void
+    }
+
+    class ChiTietYeuCau <<line_item>> {
+        - maChiTiet: String
+        - soLuongYeuCau: Integer
+        - soLuongDuyet: Integer
+        - ghiChu: String
+        + capNhatSoLuongDuyet(sl: Integer): void
+    }
+
+    enum TrangThaiYeuCau {
+        MOI_TAO
+        CHO_DUYET
+        DA_DUYET
+        TU_CHOI
+        DANG_CAP_PHAT
+        HOAN_THANH
+        DA_HUY
+    }
+}
+
+package "III - Vật tư & Tồn kho (UC02)" #ECFDF5 {
+    class Kho <<place>> {
+        - maKho: String
+        - tenKho: String
+        - loaiKho: String
+    }
+
+    class VatTu <<item>> {
+        - maVT: String
+        - tenVT: String
+        - donViTinh: String
+        - quyCach: String
+        - nguongTonKho: Integer
+        + kiemTraCanhBaoTon(): Boolean
+    }
+
+    class TonKho <<association>> {
+        - soLuong: Integer
+        - soLuongDaGiuCho: Integer
+        - dangKhoaKiemKe: Boolean
+        + layTonKhaDung(): Integer
+        + giamTon(sl: Integer): void
+        + kiemTraChongXuatAm(sl: Integer): Boolean
+    }
+}
+
+package "IV - Xuất kho & Bàn giao (UC06)" #FEF2F2 {
+    class PhieuXuatKho <<transaction>> {
+        - maPhieuXuat: String
+        - ngayXuat: DateTime
+        - lyDoXuat: String
+        - maYeuCauCanCu: String
+        - trangThai: String
+        + kiemTraDieuKienXuat(): Boolean
+        + xacNhanXuatVaBanGiao(): void
+    }
+
+    class MucXuatKho <<line_item>> {
+        - maMucXuat: String
+        - soLuongYeuCau: Integer
+        - soLuongThucXuat: Integer
+        - viTriLayHang: String
+    }
+
+    class BienBanBanGiao <<proof>> {
+        - maBienBan: String
+        - ngayKy: DateTime
+        - chuKyBenGiao: String
+        - chuKyBenNhan: String
+        + xacNhanHaiBen(): void
+    }
+
+    class TheKho <<ledger>> {
+        - maGiaoDich: String
+        - ngayGhiSo: DateTime
+        - loaiPhatSinh: String
+        - soLuongBienDong: Integer
+        - tonLuyKeSauGD: Integer
+    }
+
+    class CanhBaoTonKho <<event>> {
+        - maCanhBao: String
+        - tonHienTai: Integer
+        - nguongMin: Integer
+        + phatCanhBaoDoDashboard(): void
+    }
+}
+
+PhongBan "1" -- "0..*" NhanVien : trực thuộc
+PhongBan "1" --> "0..*" YeuCauCapPhat : lập đề nghị
+NhanVien "1" --> "0..*" YeuCauCapPhat : tạo / duyệt
+YeuCauCapPhat "1" *--> "1..*" ChiTietYeuCau : gồm các dòng
+ChiTietYeuCau "*" --> "1" VatTu : chỉ định VT
+
+Kho "1" -- "0..*" TonKho : quản lý tồn
+VatTu "1" -- "0..*" TonKho : theo dõi tồn
+
+YeuCauCapPhat "1" --> "0..1" PhieuXuatKho : căn cứ [DA_DUYET]
+Kho "1" --> "0..*" PhieuXuatKho : xuất từ kho
+PhieuXuatKho "1" *--> "1..*" MucXuatKho : chứa chi tiết
+MucXuatKho "*" --> "1" VatTu : xuất mặt hàng
+PhieuXuatKho "1" --> "1" BienBanBanGiao : ký nhận 2 bên
+PhieuXuatKho "1" ..> "1..*" TheKho : ghi giảm tồn
+TonKho "1" ..> "0..1" CanhBaoTonKho : khi Tồn <= Min
+
+@enduml

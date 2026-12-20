@@ -1,0 +1,366 @@
+@startuml database-design
+!theme plain
+top to bottom direction
+skinparam linetype polyline
+skinparam roundcorner 6
+skinparam defaultFontName "Arial"
+skinparam classFontSize 10
+skinparam packageStyle rectangle
+skinparam PackageTitleAlignment right
+skinparam nodesep 34
+skinparam ranksep 58
+set namespaceSeparator none
+
+title Lược đồ Cơ sở Dữ liệu Quan hệ (PostgreSQL 16 — 24 Bảng 3NF) - warehouse_db\nHệ thống Quản lý Kho hàng & Vật tư Nội bộ Tổ chức (IT3120 - Nhóm 8)
+
+package "Tổ chức, Nhân sự & Bảo mật RBAC (UC01)" as grp_rbac #F3E5F5 {
+    entity "quyen" as tb_quyen {
+        * ma_quyen : VARCHAR(50) <<PK>>
+        --
+        ten_quyen : VARCHAR(100) NOT NULL
+        phan_he : VARCHAR(50) NOT NULL
+        mo_ta : VARCHAR(255)
+    }
+
+    entity "vai_tro" as tb_vaitro {
+        * ma_vai_tro : VARCHAR(30) <<PK>>
+        --
+        ten_vai_tro : VARCHAR(100) NOT NULL
+        mo_ta : VARCHAR(255)
+    }
+
+    entity "vai_tro_quyen" as tb_vt_q {
+        * ma_vai_tro : VARCHAR(30) <<PK, FK>>
+        * ma_quyen : VARCHAR(50) <<PK, FK>>
+    }
+
+    entity "tai_khoan_vai_tro" as tb_tk_vt {
+        * ten_dang_nhap : VARCHAR(50) <<PK, FK>>
+        * ma_vai_tro : VARCHAR(30) <<PK, FK>>
+    }
+
+    entity "tai_khoan" as tb_tk {
+        * ten_dang_nhap : VARCHAR(50) <<PK>>
+        --
+        mat_khau_hash : VARCHAR(255) NOT NULL
+        ma_nv : VARCHAR(30) <<FK, UNIQUE>>
+        trang_thai : VARCHAR(30) NOT NULL
+        lan_dang_nhap_cuoi : TIMESTAMP
+    }
+
+    entity "nhat_ky_kiem_toan" as tb_audit {
+        * id : BIGSERIAL <<PK>>
+        --
+        ten_dang_nhap : VARCHAR(50) <<FK>>
+        hanh_dong : VARCHAR(50) NOT NULL
+        doi_tuong : VARCHAR(100) NOT NULL
+        ma_doi_tuong : VARCHAR(50)
+        chi_tiet_thay_doi : TEXT
+        ip_address : VARCHAR(45)
+        thoi_diem : TIMESTAMP
+    }
+
+    entity "phong_ban" as tb_phongban {
+        * ma_phong_ban : VARCHAR(30) <<PK>>
+        --
+        ten_phong_ban : VARCHAR(150) NOT NULL
+        dien_thoai : VARCHAR(20)
+        dia_diem : VARCHAR(255)
+        dinh_muc_ky : NUMERIC(15,2) CHECK(>=0)
+        mo_ta : TEXT
+        trang_thai : VARCHAR(30) NOT NULL
+    }
+
+    entity "nhan_vien" as tb_nv {
+        * ma_nv : VARCHAR(30) <<PK>>
+        --
+        ho_ten : VARCHAR(100) NOT NULL
+        cccd : VARCHAR(20) <<UNIQUE>>
+        ngay_sinh : DATE
+        gioi_tinh : VARCHAR(10)
+        dia_chi : VARCHAR(255)
+        dien_thoai : VARCHAR(20) NOT NULL
+        email : VARCHAR(100) <<UNIQUE>>
+        chuc_vu : VARCHAR(50) NOT NULL
+        ma_phong_ban : VARCHAR(30) <<FK>>
+        trang_thai : VARCHAR(30) NOT NULL
+        ngay_vao_lam : TIMESTAMP
+    }
+
+    tb_quyen -[hidden]right-> tb_vaitro
+    tb_vaitro -[hidden]right-> tb_phongban
+    tb_phongban -[hidden]down-> tb_nv
+    tb_tk -[hidden]right-> tb_nv
+    tb_vt_q -[hidden]right-> tb_tk_vt
+    tb_tk_vt -[hidden]right-> tb_audit
+}
+
+package "Yêu cầu & Phê duyệt Cấp phát (UC03, UC04)" as grp_yc #FFF3E0 {
+    entity "yeu_cau_cap_phat" as tb_yccp {
+        * ma_yeu_cau : VARCHAR(30) <<PK>>
+        --
+        ma_phong_ban : VARCHAR(30) <<FK>>
+        ma_nv_yeu_cau : VARCHAR(30) <<FK>>
+        ma_nv_duyet : VARCHAR(30) <<FK>>
+        ngay_yeu_cau : TIMESTAMP
+        ngay_duyet : TIMESTAMP
+        muc_dich_su_dung : VARCHAR(255) NOT NULL
+        trang_thai : VARCHAR(30) NOT NULL
+        ly_do_tu_choi : TEXT
+        ghi_chu : TEXT
+    }
+
+    entity "chi_tiet_yeu_cau" as tb_ctyc {
+        * id : BIGSERIAL <<PK>>
+        --
+        ma_yeu_cau : VARCHAR(30) <<FK>>
+        ma_vt : VARCHAR(30) <<FK>>
+        so_luong_yeu_cau : INT CHECK(>0)
+        so_luong_duyet : INT CHECK(>=0)
+        ghi_chu : TEXT
+    }
+}
+
+package "Danh mục & Vật tư (UC02)" as grp_dm #E3F2FD {
+    entity "danh_muc" as tb_danhmuc {
+        * ma_danh_muc : VARCHAR(30) <<PK>>
+        --
+        ten_danh_muc : VARCHAR(150) NOT NULL
+        mo_ta : TEXT
+        ma_danh_muc_cha : VARCHAR(30) <<FK>>
+        ngay_tao : TIMESTAMP
+    }
+
+    entity "vat_tu <<ORM: VatTu>>" as tb_vattu {
+        * ma_vt : VARCHAR(30) <<PK>>
+        --
+        ten_vt : VARCHAR(255) NOT NULL
+        don_vi_tinh : VARCHAR(30) NOT NULL
+        quy_cach : TEXT
+        nguong_ton_kho : INT CHECK(>=0)
+        hinh_anh_url : VARCHAR(500)
+        trang_thai : VARCHAR(30) NOT NULL
+        ma_danh_muc : VARCHAR(30) <<FK>>
+        ngay_tao : TIMESTAMP
+    }
+}
+
+package "Vận hành Nhập, Xuất, Bàn giao & Thẻ kho (UC05, UC06)" as grp_vh #E0F2F1 {
+    entity "phieu_xuat_kho" as tb_pxk {
+        * ma_phieu_xuat : VARCHAR(30) <<PK>>
+        --
+        ma_kho : VARCHAR(30) <<FK>>
+        ma_nv_xuat : VARCHAR(30) <<FK>>
+        ma_yeu_cau : VARCHAR(30) <<FK>>
+        ma_phong_ban_nhan : VARCHAR(30) <<FK>>
+        ma_kho_nhan : VARCHAR(30) <<FK>>
+        ly_do_xuat : VARCHAR(50) NOT NULL
+        ngay_xuat : TIMESTAMP
+        ghi_chu : TEXT
+        trang_thai : VARCHAR(30) NOT NULL
+    }
+
+    entity "phieu_nhap_kho" as tb_pnk {
+        * ma_phieu_nhap : VARCHAR(30) <<PK>>
+        --
+        ma_kho : VARCHAR(30) <<FK>>
+        ma_kho_nguon : VARCHAR(30) <<FK>>
+        ma_nv_nhap : VARCHAR(30) <<FK>>
+        ly_do_nhap : VARCHAR(50) NOT NULL
+        ma_phong_ban_giao : VARCHAR(30) <<FK>>
+        ngay_nhap : TIMESTAMP
+        ghi_chu : TEXT
+        trang_thai : VARCHAR(30) NOT NULL
+    }
+
+    entity "bien_ban_ban_giao" as tb_bbbg {
+        * ma_bien_ban : VARCHAR(30) <<PK>>
+        --
+        ma_phieu_xuat : VARCHAR(30) <<FK, UNIQUE>>
+        ma_nv_giao : VARCHAR(30) <<FK>>
+        ma_nv_nhan : VARCHAR(30) <<FK>>
+        ngay_ban_giao : TIMESTAMP
+        tinh_trang_hien_vat : VARCHAR(255) NOT NULL
+        xac_nhan_hai_ben : BOOLEAN
+        ghi_chu : TEXT
+    }
+
+    entity "muc_xuat_kho" as tb_mucxuat {
+        * id : BIGSERIAL <<PK>>
+        --
+        ma_phieu_xuat : VARCHAR(30) <<FK>>
+        ma_vt : VARCHAR(30) <<FK>>
+        so_luong_yeu_cau : INT CHECK(>0)
+        so_luong_thuc_xuat : INT CHECK(>=0)
+        ghi_chu : TEXT
+    }
+
+    entity "muc_nhap_kho" as tb_mucnhap {
+        * id : BIGSERIAL <<PK>>
+        --
+        ma_phieu_nhap : VARCHAR(30) <<FK>>
+        ma_vt : VARCHAR(30) <<FK>>
+        so_luong : INT CHECK(>0)
+        ma_vi_tri : VARCHAR(30) <<FK>>
+        ghi_chu : TEXT
+    }
+
+    entity "the_kho" as tb_thekho {
+        * id : BIGSERIAL <<PK>>
+        --
+        ma_kho : VARCHAR(30) <<FK>>
+        ma_vt : VARCHAR(30) <<FK>>
+        ma_phieu_nhap : VARCHAR(30) <<FK>>
+        ma_phieu_xuat : VARCHAR(30) <<FK>>
+        loai_phat_sinh : VARCHAR(30) NOT NULL
+        so_luong_bien_dong : INT CHECK(<>0)
+        ton_luy_ke_sau_gd : INT CHECK(>=0)
+        ma_chung_tu_can_cu : VARCHAR(50) NOT NULL
+        ngay_ghi_so : TIMESTAMP
+    }
+
+    tb_pxk -[hidden]right-> tb_pnk
+    tb_pxk -[hidden]down-> tb_mucxuat
+    tb_pnk -[hidden]down-> tb_mucnhap
+    tb_mucxuat -[hidden]right-> tb_bbbg
+    tb_bbbg -[hidden]right-> tb_thekho
+    tb_thekho -[hidden]right-> tb_mucnhap
+}
+
+package "Kho bãi, Vị trí & Tồn kho (UC02, UC05, UC06)" as grp_kho #E8F5E9 {
+    entity "kho" as tb_kho {
+        * ma_kho : VARCHAR(30) <<PK>>
+        --
+        ten_kho : VARCHAR(150) NOT NULL
+        dia_chi : VARCHAR(255) NOT NULL
+        so_dien_thoai : VARCHAR(20)
+        ma_quan_ly : VARCHAR(30) <<FK>>
+        ngay_tao : TIMESTAMP
+    }
+
+    entity "vi_tri_kho" as tb_vitri {
+        * ma_vi_tri : VARCHAR(30) <<PK>>
+        --
+        ma_kho : VARCHAR(30) <<FK>>
+        khu_vuc : VARCHAR(50) NOT NULL
+        ke : VARCHAR(50) NOT NULL
+        tang : VARCHAR(50) NOT NULL
+    }
+
+    entity "ton_kho" as tb_tonkho {
+        * ma_kho : VARCHAR(30) <<PK, FK>>
+        * ma_vt : VARCHAR(30) <<PK, FK>>
+        --
+        so_luong : INT CHECK(>=0)
+        so_luong_da_giu_cho : INT CHECK(>=0)
+        dang_khoa_kiem_ke : BOOLEAN
+        ngay_cap_nhat : TIMESTAMP
+    }
+
+    entity "canh_bao_ton_kho" as tb_canhbao {
+        * ma_canh_bao : VARCHAR(30) <<PK>>
+        --
+        ma_kho : VARCHAR(30) <<FK>>
+        ma_vt : VARCHAR(30) <<FK>>
+        ton_hien_tai : INT CHECK(>=0)
+        nguong_min : INT CHECK(>=0)
+        muc_do_uu_tien : VARCHAR(20) NOT NULL
+        trang_thai : VARCHAR(30) NOT NULL
+        thoi_diem_phat : TIMESTAMP
+    }
+}
+
+package "Kiểm kê Kho hàng (UC07)" as grp_kk #FFEBEE {
+    entity "phien_kiem_ke" as tb_pkk {
+        * ma_phien : VARCHAR(30) <<PK>>
+        --
+        ma_kho : VARCHAR(30) <<FK>>
+        ma_nv_kiem_ke : VARCHAR(30) <<FK>>
+        ngay_bat_dau : TIMESTAMP
+        ngay_hoan_tat : TIMESTAMP
+        pham_vi : VARCHAR(100)
+        trang_thai : VARCHAR(30) NOT NULL
+        ghi_chu : TEXT
+    }
+
+    entity "muc_kiem_ke" as tb_muckk {
+        * id : BIGSERIAL <<PK>>
+        --
+        ma_phien : VARCHAR(30) <<FK>>
+        ma_vt : VARCHAR(30) <<FK>>
+        so_luong_so_sach : INT CHECK(>=0)
+        so_luong_thuc_te : INT CHECK(>=0)
+        chenh_lech : INT NOT NULL
+        ly_do_chenh_lech : TEXT
+    }
+}
+
+' Relationships - Danh mục & Vật tư
+tb_danhmuc ||..o{ tb_danhmuc : "cha"
+tb_danhmuc ||--o{ tb_vattu : "phân loại"
+
+' Relationships - RBAC & Nhân sự
+tb_phongban ||--o{ tb_nv : "trực thuộc"
+tb_nv ||-left-o| tb_tk : "sở hữu"
+tb_tk ||--o{ tb_tk_vt : "gán"
+tb_vaitro ||--o{ tb_tk_vt : "được gán"
+tb_vaitro ||--o{ tb_vt_q : "có quyền"
+tb_quyen ||--o{ tb_vt_q : "cấu hình"
+tb_tk ||--o{ tb_audit : "nhật ký"
+
+' Relationships - Yêu cầu cấp phát
+tb_phongban ||--o{ tb_yccp : "đề nghị"
+tb_nv ||--o{ tb_yccp : "lập / duyệt"
+tb_yccp ||--o{ tb_ctyc : "chi tiết"
+tb_vattu ||--o{ tb_ctyc : "vật tư"
+
+' Relationships - Kho & Tồn kho
+tb_nv ||--o{ tb_kho : "quản lý"
+tb_kho ||--o{ tb_vitri : "phân khu"
+tb_kho ||--o{ tb_tonkho : "chứa tồn"
+tb_vattu ||--o{ tb_tonkho : "theo dõi"
+tb_tonkho ||--o{ tb_canhbao : "cảnh báo"
+
+' Relationships - Nhập, Xuất, Bàn giao & Thẻ kho
+tb_kho ||--o{ tb_pnk : "nhập / nguồn"
+tb_nv ||--o{ tb_pnk : "thủ kho nhập"
+tb_phongban ||--o{ tb_pnk : "hoàn nhập"
+tb_pnk ||--o{ tb_mucnhap : "chi tiết"
+tb_vattu ||--o{ tb_mucnhap : "nhập"
+tb_vitri ||--o{ tb_mucnhap : "xếp kệ"
+
+tb_kho ||--o{ tb_pxk : "xuất / đích"
+tb_nv ||--o{ tb_pxk : "thủ kho xuất"
+tb_yccp ||--o{ tb_pxk : "căn cứ"
+tb_phongban ||--o{ tb_pxk : "nhận"
+tb_pxk ||--o{ tb_mucxuat : "chi tiết"
+tb_vattu ||--o{ tb_mucxuat : "xuất"
+tb_pxk ||--o| tb_bbbg : "lập biên bản"
+tb_nv ||--o{ tb_bbbg : "giao / nhận"
+
+tb_kho ||--o{ tb_thekho : "thẻ kho"
+tb_vattu ||--o{ tb_thekho : "biến động"
+tb_pnk ||--o{ tb_thekho : "tăng tồn"
+tb_pxk ||--o{ tb_thekho : "giảm tồn"
+
+' Relationships - Kiểm kê
+tb_kho ||--o{ tb_pkk : "kiểm kê"
+tb_nv ||--o{ tb_pkk : "chủ trì"
+tb_pkk ||--o{ tb_muckk : "chi tiết"
+tb_vattu ||--o{ tb_muckk : "đối soát"
+
+' Neo bố cục gọn: RBAC (trái) - Yêu cầu (giữa) - Danh mục (phải) ở trên; Vận hành (trái/giữa) - Kho bãi (phải) - Kiểm kê (dưới)
+tb_phongban -[hidden]right-> tb_yccp
+tb_yccp -[hidden]right-> tb_danhmuc
+tb_ctyc -[hidden]right-> tb_vattu
+tb_nv -[hidden]down-> tb_pxk
+tb_ctyc -[hidden]down-> tb_pnk
+tb_vattu -[hidden]down-> tb_kho
+tb_vattu -[hidden]down-> tb_tonkho
+tb_kho -[hidden]right-> tb_pxk
+tb_thekho -[hidden]right-> tb_tonkho
+tb_mucnhap -[hidden]right-> tb_vitri
+tb_thekho -[hidden]down-> tb_pkk
+tb_tonkho -[hidden]down-> tb_pkk
+
+@enduml

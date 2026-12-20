@@ -1,0 +1,386 @@
+@startuml business-seq-uc01-binhvh
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+
+title Sơ đồ Tuần tự Mức Nghiệp vụ - UC01: Quản trị Người dùng & Phân quyền RBAC\n(Thành viên 1: Vũ Hòa Bình)
+
+actor "Quản trị viên (Admin)" as Admin
+participant ":NhanVien" as NV
+participant ":TaiKhoan" as TK
+participant ":VaiTro" as VT
+participant ":MaTranRBAC" as RBAC
+participant ":NhatKyAuditLog" as Audit
+
+Admin -> NV: traCuuHoSoNhanSu(maNV)
+activate NV
+NV --> Admin: thongTinNhanSu(hoTen, email, phongBan)
+deactivate NV
+
+Admin -> TK: khoiTaoTaiKhoan(maNV, tenDangNhap)
+activate TK
+TK -> TK: kiemTraTrungTenDangNhap()
+TK --> Admin: thongTinHopLe
+deactivate TK
+
+Admin -> RBAC: ganVaiTro(tenDangNhap, dsMaVaiTro)
+activate RBAC
+loop Với từng vai trò được gán
+    RBAC -> VT: kiemTraVaiTroKhaDung(maVaiTro)
+    activate VT
+    VT --> RBAC: hopLe
+    deactivate VT
+end
+RBAC -> TK: lienKetVaiTro(dsMaVaiTro)
+activate TK
+TK -> TK: maHoaMatKhauBCrypt()
+TK --> RBAC: xacNhanLuu
+deactivate TK
+RBAC --> Admin: phanQuyenThanhCong
+deactivate RBAC
+
+Admin -> Audit: ghiNhatKy("CAP_TAI_KHOAN", maNV, tenDangNhap)
+activate Audit
+Audit --> Admin: ghiLogHoanTat
+deactivate Audit
+@enduml
+
+@startuml business-seq-uc03-hieulc
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+
+title Sơ đồ Tuần tự Mức Nghiệp vụ - UC03: Lập & Theo dõi Yêu cầu Cấp phát Vật tư\n(Thành viên 2: Lý Công Hiếu)
+
+actor "Đại diện Phòng ban" as DSPB
+participant ":YeuCauCapPhat" as YC
+participant ":ChiTietYeuCau" as CT
+participant ":DinhMucPhongBan" as DM
+participant ":VatTu" as VT
+participant ":ThongBaoChoQLK" as TB
+
+DSPB -> YC: khoiTaoYeuCau(maPB, mucDich, ngayCanDung)
+activate YC
+YC --> DSPB: maYeuCauMoi (trangThai = MOI_TAO)
+deactivate YC
+
+loop Với mỗi vật tư đề xuất
+    DSPB -> VT: traCuuThongTinVatTu(maVT)
+    activate VT
+    VT --> DSPB: thongSo(tenVT, donViTinh, trangThaiLuuHanh)
+    deactivate VT
+
+    DSPB -> DM: kiemTraDinhMucKy(maPB, maVT, soLuong)
+    activate DM
+    DM --> DSPB: ketQuaKiemTra(duDinhMuc: boolean)
+    deactivate DM
+
+    DSPB -> YC: themChiTiet(maVT, soLuong)
+    activate YC
+    YC -> CT: taoChiTiet(maVT, soLuong)
+    activate CT
+    CT --> YC: chiTietMoi
+    deactivate CT
+    YC --> DSPB: capNhatDanhSachMuc
+    deactivate YC
+end
+
+DSPB -> YC: guiYeuCauDuyet()
+activate YC
+YC -> YC: chuyenTrangThai("CHO_DUYET")
+YC -> TB: phatThongBaoDuyet(maYeuCau, maPB)
+activate TB
+TB --> YC: thongBaoDaPhat
+deactivate TB
+YC --> DSPB: guiThanhCong(maYeuCau, "CHO_DUYET")
+deactivate YC
+@enduml
+
+@startuml business-seq-uc04-hieupd
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+
+title Sơ đồ Tuần tự Mức Nghiệp vụ - UC04: Thẩm định & Phê duyệt Yêu cầu Cấp phát\n(Thành viên 3: Phạm Duy Hiếu)
+
+actor "Quản lý kho" as QLK
+participant ":YeuCauCapPhat" as YC
+participant ":ChiTietYeuCau" as CT
+participant ":TonKho" as TK
+participant ":LenhXuatKho" as LX
+participant ":HopThuThongBao" as TB
+
+QLK -> YC: layThongTinYeuCau(maYeuCau)
+activate YC
+YC -> CT: layDanhSachChiTiet()
+activate CT
+CT --> YC: dsChiTiet
+deactivate CT
+YC --> QLK: chiTietPhieuYeuCau
+deactivate YC
+
+loop Với mỗi mục vật tư thẩm định
+    QLK -> TK: kiemTraTonKhaDung(maKho, maVT)
+    activate TK
+    TK --> QLK: soLuongTonKhaDung
+    deactivate TK
+end
+
+QLK -> YC: pheDuyet(dsSoLuongDuyet)
+activate YC
+loop Cập nhật số lượng được duyệt
+    YC -> CT: capNhatSoLuongDuyet(maVT, soLuongDuyet)
+    activate CT
+    CT --> YC: daCapNhat
+    deactivate CT
+end
+YC -> YC: chuyenTrangThai("DA_DUYET")
+
+YC -> LX: phatLenhXuatKho(maYeuCau, dsSoLuongDuyet)
+activate LX
+LX --> YC: maLenhXuatMoi
+deactivate LX
+
+YC -> TB: guiEmailKetQuaDuyet(maPB, "DA_DUYET")
+activate TB
+TB --> YC: daGuiEmail
+deactivate TB
+
+YC --> QLK: pheDuyetHoanTat
+deactivate YC
+@enduml
+
+@startuml business-seq-uc02-ngann
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+
+title Sơ đồ Tuần tự Mức Nghiệp vụ - UC02: Quản lý Danh mục & Hồ sơ Vật tư, Thiết bị\n(Thành viên 4: Nguyễn Trung Ngân)
+
+actor "Quản lý kho" as QLK
+participant ":DanhMuc" as DM
+participant ":VatTu" as VT
+participant ":ViTriKho" as VTK
+participant ":NguongAnToan" as NA
+participant ":ChiMucTimKiem" as CM
+
+QLK -> DM: traCuuDanhMucCha(maDanhMucCha)
+activate DM
+DM -> DM: kiemTraKhongLapVong()
+DM --> QLK: danhMucHopLe
+deactivate DM
+
+QLK -> VT: taoVatTuMoi(maVT, tenVT, donViTinh, quyCach, maDanhMucCha)
+activate VT
+VT -> VT: kiemTraMaDuyNhat(maVT)
+VT --> QLK: thongTinCoBanHopLe
+deactivate VT
+
+QLK -> NA: thietLapNguongTon(maVT, nguongMin, nguongMax)
+activate NA
+NA -> NA: kiemTraRangBuoc(nguongMin >= 0 && nguongMax > nguongMin)
+NA --> QLK: daThietLapNguong
+deactivate NA
+
+QLK -> VTK: ganViTriMacDinh(maVT, dayKe, tangKe, oKe)
+activate VTK
+VTK --> QLK: viTriDaGan
+deactivate VTK
+
+QLK -> CM: capNhatChiMucTimKiem(maVT, tenVT, maDanhMucCha)
+activate CM
+CM --> QLK: chiMucDaSanSang
+deactivate CM
+@enduml
+
+@startuml business-seq-uc05-ducanhht
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+
+title Sơ đồ Tuần tự Mức Nghiệp vụ - UC05: Quản lý Nhập kho & Điều chuyển Vật tư\n(Thành viên 5: Hoàng Trọng Đức Anh)
+
+actor "Thủ kho / NV Kho" as NV
+participant ":PhieuNhapKho" as PNK
+participant ":MucNhapKho" as MN
+participant ":ViTriKho" as VTK
+participant ":TonKho" as TK
+participant ":TheKho" as SK
+
+NV -> PNK: khoiTaoPhieuNhap(maKho, lyDoNhap, nguonGiao)
+activate PNK
+PNK --> NV: phieuNhapMoi (trangThai = MOI_TAO)
+deactivate PNK
+
+loop Với từng mặt hàng thực nhận
+    NV -> VTK: xacDinhViTriKe(maKho, dayKe, tangKe, oKe)
+    activate VTK
+    VTK --> NV: viTriHopLe
+    deactivate VTK
+
+    NV -> PNK: themMucNhap(maVT, soLuongThucNhan, viTriKe)
+    activate PNK
+    PNK -> MN: taoMucNhap(maVT, soLuongThucNhan, viTriKe)
+    activate MN
+    MN --> PNK: mucNhapMoi
+    deactivate MN
+    PNK --> NV: capNhatDanhSach
+    deactivate PNK
+end
+
+NV -> PNK: chotHoanTatPhieuNhap()
+activate PNK
+PNK -> PNK: chuyenTrangThai("DA_XAC_NHAN")
+
+loop Cập nhật tồn kho và thẻ kho cho từng mục
+    PNK -> TK: congTonKho(maKho, maVT, soLuongThucNhan)
+    activate TK
+    TK -> TK: tangTon(soLuongThucNhan)
+    TK --> PNK: tonKhoMoi
+    deactivate TK
+
+    PNK -> SK: ghiNhatKyTheKho("NHAP_KHO", maPhieuNhap, maVT, soLuongThucNhan)
+    activate SK
+    SK --> PNK: theKhoDaGhi
+    deactivate SK
+end
+
+PNK --> NV: nhapKhoThanhCong(maPhieuNhap)
+deactivate PNK
+@enduml
+
+@startuml business-seq-uc06-ducdd
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+
+title Sơ đồ Tuần tự Mức Nghiệp vụ - UC06: Quản lý Xuất kho & Bàn giao Cấp phát\n(Thành viên 6: Đỗ Duy Đức)
+
+actor "Thủ kho / NV Kho" as NV
+actor "Cán bộ Phòng ban" as CB
+participant ":YeuCauCapPhat" as YC
+participant ":PhieuXuatKho" as PXK
+participant ":MucXuatKho" as MX
+participant ":TonKho" as TK
+participant ":CanhBaoTonThap" as CBao
+
+NV -> YC: tiepNhanYeuCauDaDuyet(maYeuCau)
+activate YC
+YC --> NV: thongTinDuyet(maPB, dsMatHangDuyet)
+deactivate YC
+
+NV -> PXK: khoiTaoPhieuXuat(maYeuCau, maKho, maPB)
+activate PXK
+loop Với từng mặt hàng xuất kho
+    PXK -> TK: kiemTraDieuKienXuat(maKho, maVT, soLuongXuat)
+    activate TK
+    TK --> PXK: hopLe (duTon && khongKhoaKiemKe)
+    deactivate TK
+    PXK -> MX: taoMucXuat(maVT, soLuongXuat)
+    activate MX
+    MX --> PXK: mucXuatMoi
+    deactivate MX
+end
+PXK --> NV: inBienBanBanGiao(maPXK)
+deactivate PXK
+
+NV -> CB: banGiaoHienVatThucTe(dsVatTu)
+activate CB
+CB --> NV: kyNhanBienBan(chuKyDienTu)
+deactivate CB
+
+NV -> PXK: xacNhanGiaoNhanHoanTat(maPXK, chuKy)
+activate PXK
+PXK -> PXK: chuyenTrangThai("HOAN_THANH")
+
+loop Cập nhật giảm tồn kho và kiểm tra cảnh báo
+    PXK -> TK: truTonKho(maKho, maVT, soLuongXuat)
+    activate TK
+    TK -> TK: giamTon(soLuongXuat)
+    opt Tồn kho <= Ngưỡng tối thiểu
+        TK -> CBao: kichHoatCanhBaoDo(maVT, tonMoi, nguongMin)
+        activate CBao
+        CBao --> TK: daCanhBao
+        deactivate CBao
+    end
+    TK --> PXK: hoanTatTruTon
+    deactivate TK
+end
+
+PXK -> YC: capNhatTrangThaiYeuCau("HOAN_THANH")
+activate YC
+YC --> PXK: dongYeuCau
+deactivate YC
+
+PXK --> NV: xuatKhoHoanTat
+deactivate PXK
+@enduml
+
+@startuml business-seq-uc07-namhha
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+
+title Sơ đồ Tuần tự Mức Nghiệp vụ - UC07: Kiểm kê Kho hàng & Báo cáo Thống kê\n(Thành viên 7: Hồ Hà An Nam)
+
+actor "Quản lý kho" as QLK
+participant ":PhienKiemKe" as PKK
+participant ":MucKiemKe" as MKK
+participant ":TonKho" as TK
+participant ":BienBanGiaiTrinh" as BB
+participant ":PhieuDieuChinhCanBang" as PDC
+
+QLK -> PKK: khoiTaoPhienKiemKe(maKho, dotKiemKe)
+activate PKK
+PKK -> TK: chupSnapshotVaKhoaGiaoDich(maKho)
+activate TK
+TK --> PKK: danhSachTonSoSach
+deactivate TK
+PKK --> QLK: maPhienMoi (inPhieuDemHienVat)
+deactivate PKK
+
+loop Với từng mặt hàng kiểm đếm
+    QLK -> PKK: ghiNhanKiemDem(maVT, soLuongThucTe)
+    activate PKK
+    PKK -> MKK: taoMucKiemKe(maVT, soLuongSoSach, soLuongThucTe)
+    activate MKK
+    MKK -> MKK: tinhChenhLech(SL_ThucTe - SL_SoSach)
+    MKK --> PKK: mucKiemKeMoi
+    deactivate MKK
+    PKK --> QLK: daGhiNhan
+    deactivate PKK
+end
+
+QLK -> BB: nhapGiaiTrinhChenhLech(maPhien, noiDungGiaiTrinh)
+activate BB
+BB --> QLK: bienBanHopLe
+deactivate BB
+
+QLK -> PKK: pheDuyetVaCanBangKho(maPhien)
+activate PKK
+loop Với các mục có chênh lệch
+    opt Chênh lệch thừa hoặc thiếu != 0
+        PKK -> PDC: sinhPhieuDieuChinh(maVT, chenhLech)
+        activate PDC
+        PDC --> PKK: phieuCanBangMoi
+        deactivate PDC
+        PKK -> TK: capNhatTonThucTe(maKho, maVT, soLuongThucTe)
+        activate TK
+        TK --> PKK: daCapNhat
+        deactivate TK
+    end
+end
+PKK -> TK: moKhoaGiaoDich(maKho)
+activate TK
+TK --> PKK: giaoDichDaMo
+deactivate TK
+PKK --> QLK: hoanTatKiemKeVaXuatBaoCaoXNT
+deactivate PKK
+@enduml

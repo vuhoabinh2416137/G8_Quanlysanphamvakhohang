@@ -1,0 +1,226 @@
+@startuml deployment-manifest
+!theme plain
+left to right direction
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam TitleFontSize 15
+skinparam TitleFontStyle bold
+skinparam componentStyle uml2
+skinparam ArrowColor #1A1A1A
+skinparam ArrowThickness 1.2
+skinparam ArrowFontSize 10
+skinparam Nodesep 46
+skinparam Ranksep 165
+
+title Biểu đồ Hiện thực Hóa & Triển khai Thành phẩm (Manifest & Deploy - UML 2.5)\nHệ thống Quản lý Vật tư và Kho hàng Nội bộ Tổ chức
+
+' =======================================================
+' CỘT 1: NODES / EXECUTION ENVIRONMENTS
+' =======================================================
+package "Nút Phần cứng & Môi trường Thực thi (Nodes)" #FAFAFA {
+    node "Máy trạm PC/Laptop\n«execution environment»\nTrình duyệt Web" as NodePC <<device>>
+    node "Thiết bị PDA Kho\n«execution environment»\nMobile Web Browser" as NodePDA <<device>>
+    node "Firewall / DMZ\n«execution environment»\nWeb Server (Nginx)" as NodeNginx <<device>>
+    node "Application Server\n«execution environment»\nJVM OpenJDK 17 / Spring Boot" as NodeApp <<device>>
+    node "Database Server\n«execution environment»\nPostgreSQL 16 RDBMS" as NodeDB <<device>>
+
+    NodePC -[hidden]left- NodePDA
+    NodePDA -[hidden]left- NodeNginx
+    NodeNginx -[hidden]left- NodeApp
+    NodeApp -[hidden]left- NodeDB
+}
+
+' =======================================================
+' CỘT 2: ARTIFACTS & DEPLOYMENT SPECS
+' =======================================================
+package "Thành phẩm Triển khai (Artifacts & Specs)" #FFFFFF {
+    artifact "warehouse-spa.zip" as ArtSPA <<artifact>>
+    artifact "pda-scanner.pwa" as ArtPDA <<artifact>>
+
+    artifact "nginx.conf" as ArtNginx <<artifact>>
+    rectangle "<b>NginxConfigSpec</b>\n--\ntls = 1.3\nport = 443\ngzip = on" as SpecNginx <<deployment spec>>
+
+    artifact "warehouse-app.jar" as ArtJAR <<artifact>>
+    rectangle "<b>AppConfig</b>\n--\nexecution = thread-pool\ntransaction = ACID\nport = 8080\nmaxConnections = 50\nauth = Stateless JWT" as SpecApp <<deployment spec>>
+
+    artifact "sql/schema.sql" as ArtSQL <<artifact>>
+    rectangle "<b>DBStorageSpec</b>\n--\nengine = PostgreSQL 16\nisolation = READ_COMMITTED\nport = 5432\nbackupCron = 02:00 AM" as SpecDB <<deployment spec>>
+
+    ArtSPA -[hidden]left- ArtPDA
+    ArtPDA -[hidden]left- ArtNginx
+    ArtNginx -[hidden]left- SpecNginx
+    SpecNginx -[hidden]left- ArtJAR
+    ArtJAR -[hidden]left- SpecApp
+    SpecApp -[hidden]left- ArtSQL
+    ArtSQL -[hidden]left- SpecDB
+}
+
+' =======================================================
+' CỘT 3: COMPONENTS
+' =======================================================
+package "Các Thành phần Phần mềm (Components)" #F8FAFC {
+    component "Web SPA Portal" as C_Web <<giao diện>>
+    component "PDA Barcode Client" as C_PDA <<giao diện>>
+
+    component "QuanTriRBAC" as C_RBAC <<component>>
+    component "DanhMucVatTu" as C_VT <<component>>
+    component "YeuCauCapPhat" as C_YCCP <<component>>
+    component "DieuPhoiKhoVan" as C_Kho <<component>>
+    component "KiemKeBaoCao" as C_KK <<component>>
+
+    component "BaoMatJWT" as C_JWT <<hạ tầng>>
+    component "LuuTruCoDinhDAM" as C_DAM <<hạ tầng>>
+    component "ThongBaoEmail" as C_Mail <<hạ tầng>>
+    component "CSDLKhoHang" as C_CSDL <<hạ tầng>>
+
+    C_Web -[hidden]left- C_PDA
+    C_PDA -[hidden]left- C_RBAC
+    C_RBAC -[hidden]left- C_VT
+    C_VT -[hidden]left- C_YCCP
+    C_YCCP -[hidden]left- C_Kho
+    C_Kho -[hidden]left- C_KK
+    C_KK -[hidden]left- C_JWT
+    C_JWT -[hidden]left- C_DAM
+    C_DAM -[hidden]left- C_Mail
+    C_Mail -[hidden]left- C_CSDL
+}
+
+' =======================================================
+' QUAN HỆ <<deploy>> (Artifact ..> Node)
+' =======================================================
+NodePC <.. ArtSPA : <<deploy>>
+NodePDA <.. ArtPDA : <<deploy>>
+NodeNginx <.. ArtNginx : <<deploy>>
+NodeApp <.. ArtJAR : <<deploy>>
+NodeDB <.. ArtSQL : <<deploy>>
+
+' Deployment Specs attaching to Artifacts (Spec nằm dưới Art -> mũi tên hướng lên)
+SpecNginx .right.> ArtNginx : <<specifies>>
+SpecApp .right.> ArtJAR : <<specifies>>
+SpecDB .right.> ArtSQL : <<specifies>>
+
+' =======================================================
+' QUAN HỆ <<manifest>> (Artifact ..> Component)
+' =======================================================
+ArtSPA ..> C_Web : <<manifest>>
+ArtPDA ..> C_PDA : <<manifest>>
+
+ArtJAR ..> C_RBAC : <<manifest>>
+ArtJAR ..> C_VT : <<manifest>>
+ArtJAR ..> C_YCCP : <<manifest>>
+ArtJAR ..> C_Kho : <<manifest>>
+ArtJAR ..> C_KK : <<manifest>>
+ArtJAR ..> C_JWT : <<manifest>>
+ArtJAR ..> C_DAM : <<manifest>>
+ArtJAR ..> C_Mail : <<manifest>>
+
+ArtSQL ..> C_CSDL : <<manifest>>
+
+@enduml
+
+@startuml deployment-scaling
+!theme plain
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam TitleFontSize 15
+skinparam TitleFontStyle bold
+skinparam ArrowColor #1A1A1A
+skinparam ArrowThickness 1.3
+skinparam ArrowFontSize 10
+skinparam Nodesep 90
+skinparam Ranksep 280
+
+title Kiến trúc Triển khai Mở rộng & Dự phòng Sẵn sàng Cao (High-Availability Scaling)\nHệ thống Quản lý Vật tư và Kho hàng Nội bộ (Theo IT3120 Slide 27)
+
+' =======================================================
+' 1. CLIENT TIER (LAN / VPN)
+' =======================================================
+together {
+    node "Máy trạm Văn phòng\n(LAN Nội bộ)" as LanClient <<device>> {
+        artifact "warehouse-spa.zip" as LanSpa <<artifact>>
+    }
+    node "Thiết bị PDA Kho\n(Wi-Fi Nội bộ)" as WifiPDA <<device>> {
+        artifact "pda-scanner.pwa" as WifiPdaApp <<artifact>>
+    }
+    node "Chi nhánh / Từ xa\n(VPN Client)" as VpnClient <<device>> {
+        artifact "warehouse-spa.zip" as VpnSpa <<artifact>>
+    }
+    LanClient -[hidden]down- WifiPDA
+    WifiPDA -[hidden]down- VpnClient
+}
+
+' =======================================================
+' 2. DMZ & LOAD BALANCER TIER
+' =======================================================
+node "Tường lửa & VPN Gateway\n(Firewall / DMZ)" as FW <<device>> {
+    node "Nginx Load Balancer\n(Active / Passive HA)" as LB <<execution environment>> {
+        artifact "nginx-lb.conf\n{round-robin, healthcheck,\ntls = 1.3, port = 443}" as LBConf <<artifact>>
+    }
+}
+
+' =======================================================
+' 3. APP SERVER CLUSTER (Horizontal Scaling - Stateless JWT)
+' =======================================================
+package "Cụm Máy chủ Ứng dụng (App Server Cluster)" #F8FAFC {
+    together {
+        node "App Server Node 1\n(Linux)" as AppNode1 <<device>> {
+            node "JVM OpenJDK 17 / Spring Boot" as JVM1 <<execution environment>> {
+                artifact "warehouse-app.jar\n(Instance 1)" as Jar1 <<artifact>>
+            }
+        }
+        node "App Server Node 2\n(Linux)" as AppNode2 <<device>> {
+            node "JVM OpenJDK 17 / Spring Boot" as JVM2 <<execution environment>> {
+                artifact "warehouse-app.jar\n(Instance 2)" as Jar2 <<artifact>>
+            }
+        }
+        rectangle "<b>ClusterSpec (Stateless)</b>\n--\nauth = Stateless JWT (HS256)\nscaling = Horizontal (N+1)\npool = HikariCP (max 50/node)" as ClusterSpec <<deployment spec>>
+
+        AppNode1 -[hidden]down- AppNode2
+        AppNode2 -[hidden]down- ClusterSpec
+    }
+}
+
+' =======================================================
+' 4. DATABASE HA, BACKUP & EXTERNAL RELAY
+' =======================================================
+node "SMTP Mail Server\n(External Relay)" as MailHA <<device>> {
+    artifact "mail-notification-relay" as MailArt <<artifact>>
+}
+
+node "PostgreSQL 16 Primary\n(Read / Write Master)" as DBPrimary <<device>> {
+    database "warehouse_db\n(Primary - 24 bảng 3NF)" as PGPrimary <<database>>
+}
+
+node "PostgreSQL 16 Standby\n(Hot Standby Replica)" as DBReplica <<device>> {
+    database "warehouse_db\n(Read-Only / Failover)" as PGReplica <<database>>
+}
+
+node "Backup NAS\n(Lưu trữ Dự phòng)" as NAS <<device>> {
+    artifact "backup-YYYYMMDD.sql.gz\n(Cron 02:00 AM)" as NASFile <<artifact>>
+}
+
+MailHA -[hidden]down- DBPrimary
+DBReplica -[hidden]down- NAS
+
+' =======================================================
+' CONNECTIONS
+' =======================================================
+LanClient -right- LB : HTTPS / TLS 1.3\n(Port 443)
+WifiPDA -right- LB : HTTPS / TLS 1.3\n(Port 443)
+VpnClient -right- LB : VPN + HTTPS\n(Port 443)
+
+LB -right- JVM1 : HTTP Internal (Port 8080)\n[Load Balanced]
+LB -right- JVM2 : HTTP Internal (Port 8080)\n[Load Balanced]
+
+JVM1 -right- MailArt : SMTP / STARTTLS\n(Port 587)
+JVM1 -right- PGPrimary : JDBC / SSL (Port 5432)\n[Read/Write]
+
+JVM2 -right- PGPrimary : JDBC / SSL (Port 5432)\n[Read/Write]
+JVM2 -right- MailArt : SMTP / STARTTLS\n(Port 587)
+
+PGPrimary .right.> PGReplica : WAL Streaming Replication\n(Port 5432 - Sync/Async)
+PGPrimary .down.> NASFile : SSH / SFTP Cron Backup\n(02:00 AM)
+
+@enduml

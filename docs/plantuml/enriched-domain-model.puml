@@ -1,0 +1,654 @@
+@startuml enriched-domain-model
+!theme plain
+top to bottom direction
+skinparam linetype polyline
+skinparam classAttributeIconSize 0
+skinparam classFontSize 11
+skinparam noteFontSize 10
+skinparam packageStyle folder
+skinparam defaultFontName "Arial"
+skinparam nodesep 28
+skinparam ranksep 42
+skinparam shadowing false
+set namespaceSeparator none
+
+title Mô hình Lĩnh vực Làm giàu (Enriched Domain Model — Java 17 / Spring Boot 3)\nHệ thống Quản lý Kho hàng & Vật tư Nội bộ Tổ chức (IT3120 - Nhóm 8 | CSDL 24 Bảng PostgreSQL 16)
+
+' =====================================================================
+' GOI 1: com.warehouse.domain.material
+' =====================================================================
+package "com.warehouse.domain.material" #FFFDE7 {
+    class DanhMuc <<entity>> {
+        - {final} maDanhMuc: String {readOnly}
+        - tenDanhMuc: String
+        - moTa: String
+        - danhMucCha: DanhMuc [0..1]
+        - dsDanhMucCon: List<DanhMuc> = ArrayList<> [0..*]
+        - dsVatTu: List<VatTu> = ArrayList<> [0..*]
+        - {final} ngayTao: LocalDateTime {readOnly}
+        --
+        + layDanhMucCon(): List<DanhMuc>
+        + layDanhSachVatTu(): List<VatTu>
+        + kiemTraKhongLapVong(chaMoi: DanhMuc): Boolean
+        ~ capNhatThongTin(ten: String, moTa: String): void
+    }
+
+    class VatTu <<entity>> <<ORM: vat_tu>> {
+        - {final} maVT: String {readOnly} <<@Column("ma_vt")>>
+        - tenVT: String <<@Column("ten_vt")>>
+        - donViTinh: String
+        - quyCach: String
+        - nguongTonKho: Integer = 10
+        - hinhAnhURL: String
+        - trangThai: TrangThaiVT = DANG_SU_DUNG
+        - danhMuc: DanhMuc [0..1]
+        - {final} ngayTao: LocalDateTime {readOnly}
+        --
+        + layThongTin(): VatTu
+        + capNhatThongSo(ten: String, qc: String, nguong: Integer): void
+        + kiemTraCanhBaoTon(tonHienTai: Integer): Boolean
+        + doiTrangThai(moi: TrangThaiVT): void
+        ~ ganDanhMuc(dm: DanhMuc): void
+    }
+
+    enum TrangThaiVT <<enumeration>> {
+        DANG_SU_DUNG
+        TAM_NGUNG
+        NGUNG_SU_DUNG
+    }
+
+    note top of DanhMuc
+        <<invariant>>
+        danhMucCha != this &&
+        khong tao chu trinh cay (DAG)
+    end note
+
+    note right of VatTu
+        <<invariant>>
+        1. nguongTonKho >= 0
+        2. tenVT != null && !tenVT.isBlank()
+        3. ORM: @Table(name="vat_tu"),
+           maVT <-> ma_vt, tenVT <-> ten_vt
+    end note
+
+    DanhMuc -[hidden]down-> VatTu
+    VatTu -[hidden]down-> TrangThaiVT
+}
+
+' =====================================================================
+' GOI 2: com.warehouse.domain.allocation
+' =====================================================================
+package "com.warehouse.domain.allocation" #E8F5E9 {
+    class YeuCauCapPhat <<entity>> {
+        - {final} maYeuCau: String {readOnly}
+        - phongBan: PhongBan [1]
+        - nvYeuCau: NhanVien [1]
+        - nvDuyet: NhanVien [0..1]
+        - {final} ngayYeuCau: LocalDateTime {readOnly}
+        - ngayDuyet: LocalDateTime
+        - mucDichSuDung: String
+        - trangThai: TrangThaiYeuCau = CHO_DUYET
+        - lyDoTuChoi: String
+        - ghiChu: String
+        - dsChiTiet: List<ChiTietYeuCau> = ArrayList<> [1..*]
+        --
+        + themChiTiet(vt: VatTu, sl: Integer, gc: String): void
+        + guiYeuCau(): void
+        + duyet(nvDuyet: NhanVien): void
+        + tuChoi(nvDuyet: NhanVien, lyDo: String): void
+        + danhDauDangXuatKho(): void
+        + hoanThanh(): void
+        + huyPhieu(): void
+        ~ /tinhTongSoLuongYeuCau(): Integer
+    }
+
+    class ChiTietYeuCau <<entity>> {
+        - {final} id: Long {readOnly}
+        - yeuCau: YeuCauCapPhat [1]
+        - vatTu: VatTu [1]
+        - soLuongYeuCau: Integer
+        - soLuongDuyet: Integer = 0
+        - ghiChu: String
+        --
+        + capNhatSoLuongDuyet(slDuyet: Integer): void
+        + kiemTraHopLe(): Boolean
+    }
+
+    enum TrangThaiYeuCau <<enumeration>> {
+        MOI_TAO
+        CHO_DUYET
+        DA_DUYET
+        TU_CHOI
+        DANG_XUAT_KHO
+        HOAN_THANH
+        DA_HUY
+    }
+
+    note right of YeuCauCapPhat
+        <<invariant>>
+        1. dsChiTiet.size() >= 1
+        2. MOI_TAO / CHO_DUYET => ngayDuyet == null
+        3. DA_DUYET / TU_CHOI => ngayDuyet >= ngayYeuCau
+        4. TU_CHOI => lyDoTuChoi != null && !isBlank()
+    end note
+
+    note right of ChiTietYeuCau
+        <<invariant>>
+        soLuongYeuCau > 0 &&
+        0 <= soLuongDuyet <= soLuongYeuCau
+    end note
+
+    YeuCauCapPhat -[hidden]down-> ChiTietYeuCau
+    TrangThaiYeuCau -[hidden]right-> YeuCauCapPhat
+}
+
+' =====================================================================
+' GOI 3: com.warehouse.domain.identity
+' =====================================================================
+package "com.warehouse.domain.identity" #F3E5F5 {
+    class PhongBan <<entity>> {
+        - {final} maPhongBan: String {readOnly}
+        - tenPhongBan: String
+        - dienThoai: String
+        - diaDiem: String
+        - dinhMucKy: BigDecimal = BigDecimal.ZERO
+        - moTa: String
+        - trangThai: TrangThaiPhongBan = HOAT_DONG
+        - dsNhanVien: List<NhanVien> = ArrayList<> [0..*]
+        --
+        + kiemTraHanMucConLai(deXuat: BigDecimal): Boolean
+        + capNhatDinhMucKy(moi: BigDecimal): void
+    }
+
+    enum TrangThaiPhongBan <<enumeration>> {
+        HOAT_DONG
+        NGUNG_HOAT_DONG
+    }
+
+    class NhanVien <<entity>> {
+        - {final} maNV: String {readOnly}
+        - hoTen: String
+        - cccd: String
+        - ngaySinh: LocalDate
+        - gioiTinh: String
+        - diaChi: String
+        - dienThoai: String
+        - email: String
+        - chucVu: String
+        - phongBan: PhongBan [0..1]
+        - trangThai: TrangThaiNhanVien = DANG_LAM_VIEC
+        - {final} ngayVaoLam: LocalDateTime {readOnly}
+        - taiKhoan: TaiKhoan [0..1]
+        --
+        + layThongTin(): NhanVien
+        + capNhatLienHe(dt: String, email: String, dc: String): void
+        + chuyenPhongBan(pbMoi: PhongBan): void
+        ~ ngungCongTac(): void
+    }
+
+    class TaiKhoan <<entity>> {
+        - {final} tenDangNhap: String {readOnly}
+        - matKhauHash: String
+        - nhanVien: NhanVien [1]
+        - trangThai: TrangThaiTaiKhoan = HOAT_DONG
+        - lanDangNhapCuoi: LocalDateTime
+        - dsVaiTro: Set<VaiTro> = HashSet<> [1..*]
+        --
+        + kiemTraMatKhau(matKhauTho: String): Boolean
+        + doiMatKhau(matKhauHashMoi: String): void
+        + ganVaiTro(vt: VaiTro): void
+        + khoaTaiKhoan(): void
+        + kichHoat(): void
+        ~ ghiNhanDangNhap(thoiDiem: LocalDateTime): void
+    }
+
+    class VaiTro <<entity>> {
+        - {final} maVaiTro: String {readOnly}
+        - tenVaiTro: String
+        - moTa: String
+        - dsQuyen: Set<Quyen> = HashSet<> [0..*]
+        --
+        + themQuyen(q: Quyen): void
+        + goQuyen(q: Quyen): void
+        + coQuyen(maQuyen: String): Boolean
+    }
+
+    class Quyen <<entity>> {
+        - {final} maQuyen: String {readOnly}
+        - tenQuyen: String
+        - phanHe: String
+        - moTa: String
+        --
+        + layMaQuyen(): String
+    }
+
+    class NhatKyKiemToan <<entity>> <<append-only>> {
+        - {final} id: Long {readOnly}
+        - {final} taiKhoan: TaiKhoan {readOnly} [1]
+        - {final} hanhDong: String {readOnly}
+        - {final} doiTuong: String {readOnly}
+        - {final} maDoiTuong: String {readOnly}
+        - {final} chiTietThayDoi: String {readOnly}
+        - {final} ipAddress: String {readOnly}
+        - {final} thoiDiem: LocalDateTime {readOnly}
+        --
+        + {static} taoLog(tk: TaiKhoan, hd: String, dt: String, ma: String, ct: String, ip: String): NhatKyKiemToan
+    }
+
+    enum TrangThaiTaiKhoan <<enumeration>> {
+        HOAT_DONG
+        TAM_KHOA
+        CHO_KICH_HOAT
+    }
+
+    enum TrangThaiNhanVien <<enumeration>> {
+        DANG_LAM_VIEC
+        NGHI_VIEC
+        TAM_NGHI
+    }
+
+    note top of PhongBan
+        <<invariant>>
+        dinhMucKy >= 0 (BigDecimal,
+        don vi quy chuan dinh muc ky)
+    end note
+
+    note bottom of NhatKyKiemToan
+        <<invariant>>
+        Bat bien (Append-only):
+        Khong co setter, cam UPDATE/DELETE.
+    end note
+
+    PhongBan -[hidden]down-> TrangThaiPhongBan
+    PhongBan -[hidden]right-> NhanVien
+    NhanVien -[hidden]right-> TrangThaiNhanVien
+    NhanVien -[hidden]down-> TaiKhoan
+    TaiKhoan -[hidden]right-> TrangThaiTaiKhoan
+    TaiKhoan -[hidden]down-> NhatKyKiemToan
+    VaiTro -[hidden]down-> Quyen
+    NhatKyKiemToan -[hidden]right-> VaiTro
+}
+
+' =====================================================================
+' GOI 4: com.warehouse.domain.inventory
+' =====================================================================
+package "com.warehouse.domain.inventory" #E3F2FD {
+    class TonKho <<entity>> {
+        - {final} kho: Kho {readOnly} [1]
+        - {final} vatTu: VatTu {readOnly} [1]
+        - soLuong: Integer = 0
+        - soLuongDaGiuCho: Integer = 0
+        - dangKhoaKiemKe: Boolean = false
+        - ngayCapNhat: LocalDateTime
+        --
+        + /layTonKhaDung(): Integer
+        + tang(sl: Integer): void
+        + giam(sl: Integer): void
+        + giuCho(sl: Integer): void
+        + giaiPhongGiuCho(sl: Integer): void
+        + khoaKiemKe(): void
+        + moKhoaKiemKe(): void
+        + dieuChinhKiemKe(slThucTe: Integer): void
+        + kiemTraNguong(): Boolean
+    }
+
+    class CanhBaoTonKho <<entity>> {
+        - {final} maCanhBao: String {readOnly}
+        - {final} tonKho: TonKho {readOnly} [1]
+        - {final} tonHienTai: Integer {readOnly}
+        - {final} nguongMin: Integer {readOnly}
+        - mucDoUuTien: MucDoUuTien = CANH_BAO
+        - trangThai: TrangThaiCanhBao = CHUA_XU_LY
+        - {final} thoiDiemPhat: LocalDateTime {readOnly}
+        --
+        + danhDauDaNhanBiet(): void
+        + danhDauDaBoSung(): void
+    }
+
+    abstract class PhieuKho <<abstract>> {
+        # {final} maPhieu: String {readOnly}
+        # kho: Kho [1]
+        # nhanVienLap: NhanVien [1]
+        # {final} ngayLap: LocalDateTime {readOnly}
+        # ghiChu: String
+        # trangThai: TrangThaiPhieu = DA_XAC_NHAN
+        --
+        + {abstract} xacNhan(): void
+        + {abstract} huyPhieu(): void
+        # kiemTraKhoKhongBiKhoa(): void
+        # kiemTraCoTheSua(): Boolean
+        ~ ganGhiChu(ghiChu: String): void
+    }
+
+    class Kho <<entity>> {
+        - {final} maKho: String {readOnly}
+        - tenKho: String
+        - diaChi: String
+        - soDienThoai: String
+        - nguoiQuanLy: NhanVien [0..1]
+        - {final} ngayTao: LocalDateTime {readOnly}
+        - dsViTri: List<ViTriKho> = ArrayList<> [1..*]
+        - dsTonKho: List<TonKho> = ArrayList<> [0..*]
+        --
+        + layTonKho(): List<TonKho>
+        + themViTri(vt: ViTriKho): void
+        + taoPhienKiemKe(nv: NhanVien, phamVi: String): PhienKiemKe
+    }
+
+    class ViTriKho <<entity>> {
+        - {final} maViTri: String {readOnly}
+        - kho: Kho [1]
+        - khuVuc: String
+        - ke: String
+        - tang: String
+        --
+        + dinhViToaDo(): String
+    }
+
+    class PhieuXuatKho <<entity>> {
+        - {final} maPhieuXuat: String {readOnly}
+        - lyDoXuat: LyDoXuat
+        - yeuCauCanCu: YeuCauCapPhat [0..1]
+        - phongBanNhan: PhongBan [0..1]
+        - khoNhan: Kho [0..1]
+        - dsMucXuat: List<MucXuat> = ArrayList<> [1..*]
+        - bienBanBanGiao: BienBanBanGiao [0..1]
+        --
+        + themMucXuat(vt: VatTu, slYC: Integer, slThuc: Integer): void
+        + xacNhan(): void
+        + huyPhieu(): void
+        + ganBienBan(bb: BienBanBanGiao): void
+    }
+
+    class PhieuNhapKho <<entity>> {
+        - {final} maPhieuNhap: String {readOnly}
+        - lyDoNhap: LyDoNhap
+        - khoNguon: Kho [0..1]
+        - phongBanGiao: PhongBan [0..1]
+        - dsMucNhap: List<MucNhap> = ArrayList<> [1..*]
+        --
+        + themMucNhap(vt: VatTu, sl: Integer, viTri: ViTriKho): void
+        + xacNhan(): void
+        + huyPhieu(): void
+        + {static} taoPhieuCanDoi(kho: Kho, nv: NhanVien, maPhien: String): PhieuNhapKho
+    }
+
+    class PhienKiemKe <<entity>> {
+        - {final} maPhien: String {readOnly}
+        - kho: Kho [1]
+        - nvKiemKe: NhanVien [1]
+        - {final} ngayBatDau: LocalDateTime {readOnly}
+        - ngayHoanTat: LocalDateTime
+        - phamVi: String
+        - trangThai: TrangThaiKiemKe = DANG_KIEM_DEM
+        - ghiChu: String
+        - dsMucKiemKe: List<MucKiemKe> = ArrayList<> [1..*]
+        --
+        + themMucKiemKe(vt: VatTu, slSoSach: Integer): void
+        + chuyenChoGiaiTrinh(): void
+        + pheDuyetVaDongPhien(ngayHT: LocalDateTime): void
+        + huyPhieu(): void
+    }
+
+    class MucXuat <<entity>> <<ORM: muc_xuat_kho>> {
+        - {final} id: Long {readOnly}
+        - phieuXuat: PhieuXuatKho [1]
+        - vatTu: VatTu [1]
+        - soLuongYeuCau: Integer
+        - soLuongThucXuat: Integer
+        - ghiChu: String
+        --
+        + kiemTraSoLuongThucXuat(): Boolean
+    }
+
+    class BienBanBanGiao <<entity>> {
+        - {final} maBienBan: String {readOnly}
+        - {final} phieuXuat: PhieuXuatKho {readOnly} [1]
+        - nvGiao: NhanVien [1]
+        - nvNhan: NhanVien [1]
+        - {final} ngayBanGiao: LocalDateTime {readOnly}
+        - tinhTrangHienVat: String = "Đầy đủ, nguyên vẹn"
+        - xacNhanHaiBen: Boolean = true
+        - ghiChu: String
+        --
+        + xacNhanBanGiaoHaiBen(tinhTrang: String): void
+    }
+
+    class TheKho <<entity>> <<append-only>> {
+        - {final} id: Long {readOnly}
+        - {final} kho: Kho {readOnly} [1]
+        - {final} vatTu: VatTu {readOnly} [1]
+        - {final} phieuNhap: PhieuNhapKho {readOnly} [0..1]
+        - {final} phieuXuat: PhieuXuatKho {readOnly} [0..1]
+        - {final} loaiPhatSinh: LoaiPhatSinh {readOnly}
+        - {final} soLuongBienDong: Integer {readOnly}
+        - {final} tonLuyKeSauGD: Integer {readOnly}
+        - {final} maChungTuCanCu: String {readOnly}
+        - {final} ngayGhiSo: LocalDateTime {readOnly}
+        --
+        + {static} forImport(k: Kho, vt: VatTu, pnk: PhieuNhapKho, sl: Integer, tonSau: Integer): TheKho
+        + {static} forExport(k: Kho, vt: VatTu, pxk: PhieuXuatKho, sl: Integer, tonSau: Integer): TheKho
+        + {static} forAuditAdjust(k: Kho, vt: VatTu, pnk: PhieuNhapKho, pxk: PhieuXuatKho, sl: Integer, tonSau: Integer): TheKho
+    }
+
+    class MucNhap <<entity>> <<ORM: muc_nhap_kho>> {
+        - {final} id: Long {readOnly}
+        - phieuNhap: PhieuNhapKho [1]
+        - vatTu: VatTu [1]
+        - soLuong: Integer
+        - viTri: ViTriKho [0..1]
+        - ghiChu: String
+        --
+        + kiemTraSoLuongHopLe(): Boolean
+    }
+
+    class MucKiemKe <<entity>> {
+        - {final} id: Long {readOnly}
+        - phienKiemKe: PhienKiemKe [1]
+        - vatTu: VatTu [1]
+        - soLuongSoSach: Integer
+        - soLuongThucTe: Integer
+        - /chenhLech: Integer
+        - lyDoChenhLech: String
+        --
+        + tinhChenhLech(): Integer
+        + ghiNhanThucTe(slThucTe: Integer, lyDo: String): void
+    }
+
+    enum LyDoNhap <<enumeration>> {
+        PHAN_BO_CAP_TREN
+        HOAN_NHAP_PHONG_BAN
+        CHUYEN_KHO_DEN
+        CAN_DOI_KIEM_KE
+    }
+
+    enum LyDoXuat <<enumeration>> {
+        CAP_PHAT_PHONG_BAN
+        CHUYEN_KHO_DI
+        THANH_LY_HUY
+        CAN_DOI_KIEM_KE
+    }
+
+    enum TrangThaiPhieu <<enumeration>> {
+        MOI_TAO
+        DA_XAC_NHAN
+        DA_HUY
+    }
+
+    enum LoaiPhatSinh <<enumeration>> {
+        NHAP_KHO
+        XUAT_KHO
+        DIEU_CHINH_KIEM_KE
+    }
+
+    enum MucDoUuTien <<enumeration>> {
+        THAP
+        CANH_BAO
+        KHAN_CAP
+    }
+
+    enum TrangThaiCanhBao <<enumeration>> {
+        CHUA_XU_LY
+        DA_NHAN_BIET
+        DA_BO_SUNG
+    }
+
+    enum TrangThaiKiemKe <<enumeration>> {
+        DANG_KIEM_DEM
+        CHO_GIAI_TRINH
+        DA_PHE_DUYET
+        HOAN_THANH
+        DA_HUY
+    }
+
+    note top of TonKho
+        <<invariant>>
+        1. soLuong >= 0 && 0 <= soLuongDaGiuCho <= soLuong
+        2. /layTonKhaDung() = soLuong - soLuongDaGiuCho >= 0
+        3. dangKhoaKiemKe == true => cam nhap/xuat thuong
+        4. Chi sua soLuong qua tang()/giam()/dieuChinhKiemKe()
+    end note
+
+    note top of PhieuKho
+        <<invariant>>
+        1. trangThai == DA_XAC_NHAN => Bat bien (Immutable)
+        2. ORM R8b: Table per Concrete Class
+    end note
+
+    note left of PhieuXuatKho
+        <<invariant>> (XOR lyDoXuat)
+        1. CAP_PHAT_PHONG_BAN => phongBanNhan != null && khoNhan == null
+           && yeuCauCanCu.trangThai == DA_DUYET
+        2. CHUYEN_KHO_DI => khoNhan != null && khoNhan != kho
+           && phongBanNhan == null
+    end note
+
+    note right of PhieuNhapKho
+        <<invariant>> (XOR lyDoNhap)
+        1. CHUYEN_KHO_DEN => khoNguon != null && khoNguon != kho
+        2. HOAN_NHAP_PHONG_BAN => phongBanGiao != null
+    end note
+
+    note bottom of TheKho
+        <<invariant>> (Append-only & XOR)
+        1. Khong co setter, cam UPDATE/DELETE
+        2. soLuongBienDong != 0 && tonLuyKeSauGD >= 0
+        3. (phieuNhap != null) XOR (phieuXuat != null)
+    end note
+
+    note bottom of MucKiemKe
+        <<invariant>>
+        1. soLuongSoSach >= 0 && soLuongThucTe >= 0
+        2. chenhLech = soLuongThucTe - soLuongSoSach
+        3. chenhLech != 0 => lyDoChenhLech != null && !isBlank()
+    end note
+
+    note bottom of MucNhap
+        <<invariant>>
+        soLuong > 0
+    end note
+
+    note bottom of MucXuat
+        <<invariant>>
+        soLuongYeuCau > 0 &&
+        0 <= soLuongThucXuat <= soLuongYeuCau
+    end note
+
+    ' Inventory internal 4-tier grid
+    TonKho -[hidden]right-> CanhBaoTonKho
+    CanhBaoTonKho -[hidden]right-> PhieuKho
+    PhieuKho -[hidden]right-> Kho
+    Kho -[hidden]right-> ViTriKho
+
+    PhieuXuatKho -[hidden]right-> PhieuNhapKho
+    PhieuNhapKho -[hidden]right-> PhienKiemKe
+
+    MucXuat -[hidden]right-> BienBanBanGiao
+    BienBanBanGiao -[hidden]right-> TheKho
+    TheKho -[hidden]right-> MucNhap
+    MucNhap -[hidden]right-> MucKiemKe
+
+    PhieuXuatKho -[hidden]down-> MucXuat
+    PhieuNhapKho -[hidden]down-> MucNhap
+    PhienKiemKe -[hidden]down-> MucKiemKe
+
+    MucXuat -[hidden]down-> LyDoXuat
+    LyDoXuat -[hidden]right-> LyDoNhap
+    LyDoNhap -[hidden]right-> TrangThaiPhieu
+    TrangThaiPhieu -[hidden]right-> LoaiPhatSinh
+    LoaiPhatSinh -[hidden]right-> MucDoUuTien
+    MucDoUuTien -[hidden]right-> TrangThaiCanhBao
+    TrangThaiCanhBao -[hidden]right-> TrangThaiKiemKe
+}
+
+' =====================================================================
+' QUAN HE GIUA CAC LOP (ASSOCIATIONS, COMPOSITIONS, INHERITANCE)
+' =====================================================================
+
+' Material
+DanhMuc "0..1" <-- "0..*" DanhMuc : -danhMucCha
+DanhMuc "0..1" -- "0..*" VatTu : phanLoai >
+
+' Identity & RBAC
+PhongBan "0..1" -- "0..*" NhanVien : trucThuoc <
+NhanVien "1" -- "0..1" TaiKhoan : soHuu >
+TaiKhoan "1..*" -- "0..*" VaiTro : duocGan >
+VaiTro "0..*" -- "0..*" Quyen : coQuyen >
+TaiKhoan "1" -- "0..*" NhatKyKiemToan : ghiNhan >
+
+' Allocation
+PhongBan "1" -- "0..*" YeuCauCapPhat : lapDeNghi >
+NhanVien "1" -- "0..*" YeuCauCapPhat : -nvYeuCau
+NhanVien "0..1" -- "0..*" YeuCauCapPhat : -nvDuyet
+YeuCauCapPhat "1" *-- "1..*" ChiTietYeuCau : gom >
+ChiTietYeuCau "0..*" -right-> "1" VatTu : -vatTu
+
+' Inheritance PhieuKho
+PhieuKho <|-- PhieuXuatKho
+PhieuKho <|-- PhieuNhapKho
+
+' Inventory & Operations
+Kho "1" *-- "1..*" ViTriKho : gomViTri >
+Kho "1" -- "0..*" TonKho : luuTai >
+VatTu "1" -- "0..*" TonKho : tonCua >
+TonKho "1" ..> "0..*" CanhBaoTonKho : phatCanhBao >
+NhanVien "0..1" -- "0..*" Kho : -nguoiQuanLy
+
+Kho "1" -- "0..*" PhieuKho : -kho
+NhanVien "1" -- "0..*" PhieuKho : -nhanVienLap
+
+PhieuNhapKho "1" *-- "1..*" MucNhap : baoGom >
+MucNhap "0..*" --> "1" VatTu : -vatTu
+MucNhap "0..*" --> "0..1" ViTriKho : -viTri
+Kho "0..1" <-- "0..*" PhieuNhapKho : -khoNguon
+PhongBan "0..1" <-- "0..*" PhieuNhapKho : -phongBanGiao
+
+PhieuXuatKho "1" *-- "1..*" MucXuat : baoGom >
+MucXuat "0..*" --> "1" VatTu : -vatTu
+YeuCauCapPhat "0..1" <-- "0..*" PhieuXuatKho : -yeuCauCanCu
+PhongBan "0..1" <-- "0..*" PhieuXuatKho : -phongBanNhan
+Kho "0..1" <-- "0..*" PhieuXuatKho : -khoNhan
+PhieuXuatKho "1" -- "0..1" BienBanBanGiao : lapBienBan >
+NhanVien "1" -- "0..*" BienBanBanGiao : -nvGiao / -nvNhan
+
+Kho "1" -- "0..*" TheKho : -kho
+VatTu "1" -- "0..*" TheKho : -vatTu
+PhieuNhapKho "0..1" ..> "0..*" TheKho : ghiSoTang >
+PhieuXuatKho "0..1" ..> "0..*" TheKho : ghiSoGiam >
+
+Kho "1" -- "0..*" PhienKiemKe : kiemKeTai >
+NhanVien "1" -- "0..*" PhienKiemKe : -nvKiemKe
+PhienKiemKe "1" *-- "1..*" MucKiemKe : baoGom >
+MucKiemKe "0..*" --> "1" VatTu : -vatTu
+
+' Top row package ordering & strict vertical separation above inventory
+DanhMuc -[hidden]right-> YeuCauCapPhat
+YeuCauCapPhat -[hidden]right-> PhongBan
+VatTu -[hidden]right-> ChiTietYeuCau
+
+TrangThaiVT -[hidden]down-> TonKho
+ChiTietYeuCau -[hidden]down-> PhieuKho
+NhatKyKiemToan -[hidden]down-> Kho
+Quyen -[hidden]down-> ViTriKho
+
+@enduml

@@ -1,0 +1,412 @@
+@startuml design-class-diagram
+!theme plain
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam classFontSize 10
+skinparam defaultFontName "Arial"
+skinparam packageStyle rectangle
+skinparam nodesep 25
+skinparam ranksep 35
+
+title Biểu đồ Lớp Thiết kế Chi tiết (Design Class Diagram - Đầy đủ 07 UC)\nHệ thống Quản lý Kho hàng & Vật tư Nội bộ Tổ chức (IT3120 - Nhóm 8)
+
+' ========================================================
+' TẦNG ĐIỀU KHIỂN (CONTROLLERS - UC01..UC07)
+' ========================================================
+package "Tầng Điều Khiển (Controllers)" #EDE7F6 {
+    class AuthController {
+        - authService: AuthService
+        + taoTaiKhoanVaNhanVien(dto: TaoTaiKhoanDTO): ResponseEntity<TaiKhoanDTO>
+        + capNhatPhanQuyenRBAC(user: String, roles: List<String>): ResponseEntity<Void>
+    }
+
+    class VatTuController {
+        - vatTuService: VatTuService
+        + luuDanhMuc(dto: DanhMucDTO): ResponseEntity<DanhMucDTO>
+        + taoHoacCapNhatVatTu(dto: VatTuRequestDTO): ResponseEntity<VatTuResponseDTO>
+    }
+
+    class YeuCauCapPhatController {
+        - yeuCauService: YeuCauCapPhatService
+        + lapYeuCau(req: YeuCauRequestDTO): ResponseEntity<YeuCauResponseDTO>
+        + huyYeuCau(maYC: String, maNV: String): ResponseEntity<Void>
+        + pheDuyet(maYC: String, dto: PheDuyetDTO): ResponseEntity<Void>
+        + tuChoi(maYC: String, maNVDuyet: String, lyDo: String): ResponseEntity<Void>
+    }
+
+    class NhapKhoController {
+        - nhapKhoService: NhapKhoService
+        + taoPhieuNhap(req: PhieuNhapRequestDTO): ResponseEntity<PhieuNhapResponseDTO>
+        + layChiTietPhieu(maPhieu: String): ResponseEntity<PhieuNhapResponseDTO>
+    }
+
+    class XuatKhoController {
+        - xuatKhoService: XuatKhoService
+        + taoPhieuXuat(req: PhieuXuatRequestDTO): ResponseEntity<PhieuXuatResponseDTO>
+        + layChiTietPhieu(maPhieu: String): ResponseEntity<PhieuXuatResponseDTO>
+    }
+
+    class KiemKeController {
+        - kiemKeService: KiemKeService
+        + khoiTaoPhien(req: KiemKeRequestDTO): ResponseEntity<PhienKiemKeDTO>
+        + pheDuyetVaCanBang(maPhien: String, ds: List<MucKiemKeDTO>): ResponseEntity<BaoCaoChenhLechDTO>
+    }
+
+    AuthController -[hidden]down-> NhapKhoController
+    VatTuController -[hidden]down-> XuatKhoController
+    YeuCauCapPhatController -[hidden]down-> KiemKeController
+}
+
+' ========================================================
+' TẦNG DỊCH VỤ NGHIỆP VỤ (SERVICES - UC01..UC07)
+' ========================================================
+package "Tầng Dịch Vụ Nghiệp Vụ (Services)" #E8F5E9 {
+    interface AuthService {
+        + taoTaiKhoanVaNhanVien(dto: TaoTaiKhoanDTO): TaiKhoanDTO
+        + capNhatPhanQuyenRBAC(user: String, roles: List<String>): Boolean
+    }
+
+    class AuthServiceImpl implements AuthService {
+        - authDAO: AuthDAO
+        - emailService: EmailService
+        + taoTaiKhoanVaNhanVien(dto: TaoTaiKhoanDTO): TaiKhoanDTO
+        + capNhatPhanQuyenRBAC(user: String, roles: List<String>): Boolean
+    }
+
+    interface VatTuService {
+        + luuDanhMucVatTu(dto: DanhMucDTO): DanhMucDTO
+        + taoHoacCapNhatVatTu(dto: VatTuRequestDTO): VatTuResponseDTO
+    }
+
+    class VatTuServiceImpl implements VatTuService {
+        - vatTuDAO: VatTuDAO
+        + luuDanhMucVatTu(dto: DanhMucDTO): DanhMucDTO
+        + taoHoacCapNhatVatTu(dto: VatTuRequestDTO): VatTuResponseDTO
+    }
+
+    interface YeuCauCapPhatService {
+        + lapYeuCauCapPhat(dto: YeuCauRequestDTO): YeuCauResponseDTO
+        + huyYeuCauCapPhat(maYC: String, maNV: String): Boolean
+        + pheDuyetYeuCau(maYC: String, dto: PheDuyetDTO): Boolean
+        + tuChoiYeuCau(maYC: String, maNVDuyet: String, lyDo: String): Boolean
+    }
+
+    class YeuCauCapPhatServiceImpl implements YeuCauCapPhatService {
+        - yeuCauDAO: YeuCauCapPhatDAO
+        - tonKhoService: TonKhoService
+        - emailService: EmailService
+        + lapYeuCauCapPhat(dto: YeuCauRequestDTO): YeuCauResponseDTO
+        + huyYeuCauCapPhat(maYC: String, maNV: String): Boolean
+        + pheDuyetYeuCau(maYC: String, dto: PheDuyetDTO): Boolean
+        + tuChoiYeuCau(maYC: String, maNVDuyet: String, lyDo: String): Boolean
+    }
+
+    interface NhapKhoService {
+        + taoPhieuNhapKho(dto: PhieuNhapRequestDTO): PhieuNhapResponseDTO
+    }
+
+    class NhapKhoServiceImpl implements NhapKhoService {
+        - phieuKhoFactory: PhieuKhoFactory
+        - phieuNhapDAO: PhieuNhapDAO
+        - tonKhoService: TonKhoService
+        - theKhoDAO: TheKhoDAO
+        + taoPhieuNhapKho(dto: PhieuNhapRequestDTO): PhieuNhapResponseDTO
+    }
+
+    interface XuatKhoService {
+        + taoPhieuXuatKho(dto: PhieuXuatRequestDTO): PhieuXuatResponseDTO
+    }
+
+    class XuatKhoServiceImpl implements XuatKhoService {
+        - phieuKhoFactory: PhieuKhoFactory
+        - phieuXuatDAO: PhieuXuatDAO
+        - tonKhoService: TonKhoService
+        - yeuCauDAO: YeuCauCapPhatDAO
+        - theKhoDAO: TheKhoDAO
+        + taoPhieuXuatKho(dto: PhieuXuatRequestDTO): PhieuXuatResponseDTO
+    }
+
+    interface KiemKeService {
+        + khoiTaoPhienKiemKe(dto: KiemKeRequestDTO): PhienKiemKeDTO
+        + pheDuyetVaCanBangKho(maPhien: String, ds: List<MucKiemKeDTO>, maNV: String): BaoCaoChenhLechDTO
+    }
+
+    class KiemKeServiceImpl implements KiemKeService {
+        - kiemKeDAO: KiemKeDAO
+        - phieuNhapDAO: PhieuNhapDAO
+        - phieuXuatDAO: PhieuXuatDAO
+        - tonKhoService: TonKhoService
+        - theKhoDAO: TheKhoDAO
+        + khoiTaoPhienKiemKe(dto: KiemKeRequestDTO): PhienKiemKeDTO
+        + pheDuyetVaCanBangKho(maPhien: String, ds: List<MucKiemKeDTO>, maNV: String): BaoCaoChenhLechDTO
+    }
+
+    interface TonKhoService {
+        + congTonKho(maKho: String, maVT: String, sl: Integer): Boolean
+        + truTonKho(maKho: String, maVT: String, sl: Integer): Boolean
+        + kiemTraTonKhaDung(maKho: String, maVT: String, sl: Integer): Boolean
+        + giuChoTonKho(maKho: String, maVT: String, sl: Integer): Boolean
+    }
+
+    class TonKhoServiceImpl extends TonKhoSubject implements TonKhoService {
+        - tonKhoDAO: TonKhoDAO
+        - vatTuDAO: VatTuDAO
+        + congTonKho(maKho: String, maVT: String, sl: Integer): Boolean
+        + truTonKho(maKho: String, maVT: String, sl: Integer): Boolean
+        + kiemTraTonKhaDung(maKho: String, maVT: String, sl: Integer): Boolean
+        + giuChoTonKho(maKho: String, maVT: String, sl: Integer): Boolean
+    }
+
+    AuthServiceImpl -[hidden]down-> NhapKhoService
+    VatTuServiceImpl -[hidden]down-> XuatKhoService
+    YeuCauCapPhatServiceImpl -[hidden]down-> KiemKeService
+    NhapKhoServiceImpl -[hidden]down-> TonKhoService
+}
+
+' ========================================================
+' MẪU THIẾT KẾ GOF (FACTORY & OBSERVER)
+' ========================================================
+package "Mẫu Thiết Kế GoF (Patterns & Notification)" #FFF9C4 {
+    abstract class PhieuKhoFactory {
+        + {abstract} createPhieuNhap(dto: PhieuNhapRequestDTO): PhieuNhapKho
+        + {abstract} createPhieuXuat(dto: PhieuXuatRequestDTO): PhieuXuatKho
+    }
+
+    class ConcretePhieuKhoFactory extends PhieuKhoFactory {
+        + createPhieuNhap(dto: PhieuNhapRequestDTO): PhieuNhapKho
+        + createPhieuXuat(dto: PhieuXuatRequestDTO): PhieuXuatKho
+    }
+
+    interface TonKhoObserver {
+        + onStockChanged(khoId: String, vtId: String, slMoi: Integer, nguong: Integer): void
+    }
+
+    class LowStockAlertObserver implements TonKhoObserver {
+        - emailService: EmailService
+        + onStockChanged(khoId: String, vtId: String, slMoi: Integer, nguong: Integer): void
+    }
+
+    class AuditLogObserver implements TonKhoObserver {
+        - authDAO: AuthDAO
+        + onStockChanged(khoId: String, vtId: String, slMoi: Integer, nguong: Integer): void
+    }
+
+    class TonKhoSubject {
+        - observers: List<TonKhoObserver>
+        + attach(observer: TonKhoObserver): void
+        + detach(observer: TonKhoObserver): void
+        + notifyObservers(khoId: String, vtId: String, slMoi: Integer, nguong: Integer): void
+    }
+
+    interface EmailService {
+        + guiThongBao(nguoiNhan: String, tieuDe: String, noiDung: String): void
+    }
+
+    TonKhoSubject o-- TonKhoObserver
+}
+
+' ========================================================
+' TẦNG THỰC THỂ MIỀN (DOMAIN ENTITIES)
+' ========================================================
+package "Tầng Thực Thể Miền (Entities)" #FFF3E0 {
+    abstract class PhieuKho {
+        # maPhieu: String
+        # ngayLap: LocalDateTime
+        # maKho: String
+        # maNhanVien: String
+        # ghiChu: String
+    }
+
+    class PhieuNhapKho extends PhieuKho {
+        - lyDoNhap: LyDoNhap
+        - maKhoNguon: String
+        - dsMucNhap: List<MucNhap>
+        + themMucNhap(maVT: String, sl: Integer, viTri: String): void
+    }
+
+    class MucNhap {
+        - maVT: String
+        - soLuong: Integer
+        - maViTri: String
+    }
+
+    class PhieuXuatKho extends PhieuKho {
+        - lyDoXuat: LyDoXuat
+        - maYeuCau: String
+        - maPhongBanNhan: String
+        - dsMucXuat: List<MucXuat>
+        + themMucXuat(maVT: String, slYC: Integer, slThuc: Integer): void
+    }
+
+    class MucXuat {
+        - maVT: String
+        - soLuongYeuCau: Integer
+        - soLuongThucXuat: Integer
+    }
+
+    class VatTu {
+        - maVT: String
+        - tenVT: String
+        - donViTinh: String
+        - nguongTonKho: Integer
+        - trangThai: TrangThaiVT
+    }
+
+    class TonKho {
+        - maKho: String
+        - maVT: String
+        - soLuong: Integer
+        - soLuongDaGiuCho: Integer
+        - dangKhoaKiemKe: Boolean
+        + layTonKhaDung(): Integer
+        + tang(sl: Integer): void
+        + giam(sl: Integer): void
+    }
+
+    class YeuCauCapPhat {
+        - maYeuCau: String
+        - maPhongBan: String
+        - trangThai: TrangThaiYeuCau
+        - dsChiTiet: List<ChiTietYeuCau>
+    }
+
+    class PhienKiemKe {
+        - maPhien: String
+        - maKho: String
+        - trangThai: TrangThaiKiemKe
+        - dsMucKiemKe: List<MucKiemKe>
+    }
+
+    class TheKho {
+        - maKho: String
+        - maVT: String
+        - loaiPhatSinh: String
+        - soLuongBienDong: Integer
+        - tonLuyKeSauGD: Integer
+    }
+
+    class TaiKhoan {
+        - tenDangNhap: String
+        - matKhauHash: String
+        - trangThai: TrangThaiTaiKhoan
+        - dsVaiTro: List<VaiTro>
+    }
+
+    PhieuNhapKho *-- MucNhap
+    PhieuXuatKho *-- MucXuat
+    VatTu -[hidden]down-> PhienKiemKe
+    TonKho -[hidden]down-> TheKho
+    YeuCauCapPhat -[hidden]down-> TaiKhoan
+}
+
+' ========================================================
+' TẦNG TRUY CẬP DỮ LIỆU (DAO / DAM)
+' ========================================================
+package "Tầng Truy Cập Dữ Liệu (DAO / DAM)" #E0F2F1 {
+    interface GenericDAO<T, ID> {
+        + findById(id: ID): Optional<T>
+        + findAll(): List<T>
+        + save(entity: T): T
+        + update(entity: T): Boolean
+        + deleteById(id: ID): Boolean
+    }
+
+    interface AuthDAO extends GenericDAO {
+        + findByTenDangNhap(user: String): Optional<TaiKhoan>
+        + saveAuditLog(log: NhatKyKiemToan): void
+    }
+
+    interface VatTuDAO extends GenericDAO {
+        + existsByMaVT(maVT: String): Boolean
+        + findAllCategories(): List<DanhMuc>
+    }
+
+    interface YeuCauCapPhatDAO extends GenericDAO {
+        + findByPhongBan(maPB: String): List<YeuCauCapPhat>
+        + findByTrangThai(trangThai: String): List<YeuCauCapPhat>
+    }
+
+    interface PhieuNhapDAO extends GenericDAO {
+        + findByLyDoNhap(lyDo: LyDoNhap): List<PhieuNhapKho>
+    }
+
+    interface PhieuXuatDAO extends GenericDAO {
+        + findByPhongBan(maPB: String): List<PhieuXuatKho>
+    }
+
+    interface TonKhoDAO extends GenericDAO {
+        + findByKhoAndVatTuForUpdate(maKho: String, maVT: String): Optional<TonKho>
+        + updateSoLuong(maKho: String, maVT: String, delta: Integer): Boolean
+    }
+
+    interface KiemKeDAO extends GenericDAO {
+        + existsActiveSession(maKho: String): Boolean
+    }
+
+    interface TheKhoDAO extends GenericDAO {
+        + appendLedger(entry: TheKho): void
+    }
+
+    AuthDAO -[hidden]down-> PhieuXuatDAO
+    VatTuDAO -[hidden]down-> TonKhoDAO
+    YeuCauCapPhatDAO -[hidden]down-> KiemKeDAO
+    PhieuNhapDAO -[hidden]down-> TheKhoDAO
+}
+
+' ========================================================
+' LIÊN KẾT KIẾN TRÚC PHÂN TẦNG NGHIÊM NGẶT (Controller -> Service -> DAO)
+' ========================================================
+AuthController --> AuthService
+VatTuController --> VatTuService
+YeuCauCapPhatController --> YeuCauCapPhatService
+NhapKhoController --> NhapKhoService
+XuatKhoController --> XuatKhoService
+KiemKeController --> KiemKeService
+
+AuthServiceImpl --> AuthDAO
+AuthServiceImpl --> EmailService
+VatTuServiceImpl --> VatTuDAO
+YeuCauCapPhatServiceImpl --> YeuCauCapPhatDAO
+YeuCauCapPhatServiceImpl --> TonKhoService
+YeuCauCapPhatServiceImpl --> EmailService
+
+NhapKhoServiceImpl --> PhieuKhoFactory
+NhapKhoServiceImpl --> PhieuNhapDAO
+NhapKhoServiceImpl --> TonKhoService
+NhapKhoServiceImpl --> TheKhoDAO
+
+XuatKhoServiceImpl --> PhieuKhoFactory
+XuatKhoServiceImpl --> PhieuXuatDAO
+XuatKhoServiceImpl --> TonKhoService
+XuatKhoServiceImpl --> YeuCauCapPhatDAO
+XuatKhoServiceImpl --> TheKhoDAO
+
+KiemKeServiceImpl --> KiemKeDAO
+KiemKeServiceImpl --> PhieuNhapDAO
+KiemKeServiceImpl --> PhieuXuatDAO
+KiemKeServiceImpl --> TonKhoService
+KiemKeServiceImpl --> TheKhoDAO
+
+TonKhoServiceImpl --> TonKhoDAO
+TonKhoServiceImpl --> VatTuDAO
+LowStockAlertObserver --> EmailService
+AuditLogObserver --> AuthDAO
+
+ConcretePhieuKhoFactory ..> PhieuNhapKho : <<instantiate>>
+ConcretePhieuKhoFactory ..> PhieuXuatKho : <<instantiate>>
+
+' Neo xếp tầng theo chiều dọc tránh tràn ngang
+AuthController -[hidden]down-> AuthService
+VatTuController -[hidden]down-> VatTuService
+YeuCauCapPhatController -[hidden]down-> YeuCauCapPhatService
+NhapKhoController -[hidden]down-> NhapKhoService
+XuatKhoController -[hidden]down-> XuatKhoService
+KiemKeController -[hidden]down-> KiemKeService
+
+TonKhoServiceImpl -[hidden]down-> PhieuKho
+KiemKeServiceImpl -[hidden]down-> PhieuKhoFactory
+PhieuNhapKho -[hidden]down-> PhieuNhapDAO
+PhieuXuatKho -[hidden]down-> PhieuXuatDAO
+TonKho -[hidden]down-> TonKhoDAO
+
+@enduml

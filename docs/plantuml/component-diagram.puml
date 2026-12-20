@@ -1,0 +1,124 @@
+@startuml component-diagram
+!theme plain
+left to right direction
+skinparam componentStyle uml2
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam TitleFontSize 15
+skinparam TitleFontStyle bold
+skinparam ArrowColor #1A1A1A
+skinparam ArrowThickness 1.2
+skinparam ArrowFontSize 10
+skinparam Nodesep 115
+skinparam Ranksep 235
+skinparam package<<pad>> {
+    BorderColor #FFFFFF
+    BackgroundColor transparent
+    FontColor transparent
+    FontSize 1
+    StereotypeFontSize 1
+    BorderThickness 0
+}
+
+title Sơ đồ Thành phần Hệ thống (Component Diagram - UML 2.x)\nHệ thống Quản lý Vật tư và Kho hàng Nội bộ Tổ chức (Theo IT3120 Slide 48-55)
+
+' =======================================================
+' 1. TẦNG GIAO DIỆN (Cột 1 - Trái: <<giao diện>>)
+' =======================================================
+package "Tầng Giao diện (Presentation)" as Pkg_UI #FAFAFA {
+    component "Web SPA Portal" as UI_Web <<giao diện>>
+    component "PDA Barcode Client" as UI_PDA <<giao diện>>
+
+    UI_Web -[hidden]left- UI_PDA
+}
+
+' =======================================================
+' 2. TẦNG THÀNH PHẦN NGHIỆP VỤ (Cột 2 - Giữa: <<component>>)
+' =======================================================
+package "Tầng Nghiệp vụ Cốt lõi (UC01 - UC07)" as Pkg_Biz #FFFFFF {
+    package " " as Pkg_Biz_I <<pad>> #FFFFFF;line:FFFFFF {
+        interface "IAuthRBAC" as I_Auth
+        interface "IVatTuCatalog" as I_VT
+        interface "ICapPhatFlow" as I_CapPhat
+        interface "ITonKhoACID" as I_TonKho
+        interface "IKiemKeReport" as I_KiemKe
+    }
+
+    together {
+        component "QuanTriRBAC\n(UC01)" as Comp_RBAC <<component>>
+        component "DanhMucVatTu\n(UC02)" as Comp_VT <<component>>
+        component "YeuCauCapPhat\n(UC03, UC04)" as Comp_YCCP <<component>>
+        component "DieuPhoiKhoVan\n(UC05, UC06)" as Comp_Kho <<component>>
+        component "KiemKeBaoCao\n(UC07)" as Comp_KK <<component>>
+    }
+
+    I_Auth -- Comp_RBAC
+    I_VT -- Comp_VT
+    I_CapPhat -- Comp_YCCP
+    I_TonKho -- Comp_Kho
+    I_KiemKe -- Comp_KK
+}
+
+' =======================================================
+' 3. TẦNG HẠ TẦNG & LƯU TRỮ (Cột 3 - Phải: <<hạ tầng>>)
+' =======================================================
+package "Tầng Hạ tầng & Lưu trữ (Infrastructure)" as Pkg_Infra #F8FAFC {
+    package " " as Pkg_Infra_I <<pad>> #F8FAFC;line:F8FAFC {
+        interface "ISecurityAuth (JWT / BCrypt)" as I_Sec
+        interface "INotification (SMTP Relay)" as I_Notif
+        interface "IDataAccess (DAM / ACID)" as I_DAM
+    }
+
+    together {
+        component "BaoMatJWT" as Infra_JWT <<hạ tầng>>
+        component "ThongBaoEmail" as Infra_Mail <<hạ tầng>>
+        component "LuuTruCoDinhDAM" as Infra_DAM <<hạ tầng>>
+    }
+
+    interface "JDBC_SQL (Port 5432)" as I_JDBC
+    component "CSDLKhoHang\n(PostgreSQL 16)" as Infra_DB <<hạ tầng>>
+
+    I_Sec -- Infra_JWT
+    I_Notif -- Infra_Mail
+    I_DAM -- Infra_DAM
+    I_JDBC -- Infra_DB
+}
+
+' =======================================================
+' QUAN HỆ SỬ DỤNG (<<use>>: Trái -> Phải)
+' =======================================================
+UI_Web ..> I_Auth : <<use>>
+UI_Web ..> I_VT : <<use>>
+UI_Web ..> I_CapPhat : <<use>>
+UI_Web ..> I_TonKho : <<use>>
+UI_Web ..> I_KiemKe : <<use>>
+
+UI_PDA ..> I_Auth : <<use>>
+UI_PDA ..> I_VT : <<use>>
+UI_PDA ..> I_TonKho : <<use>>
+UI_PDA ..> I_KiemKe : <<use>>
+
+' Liên kết giữa các thành phần nghiệp vụ (cùng cột, dùng [norank])
+Comp_YCCP -[norank].> I_VT : <<use>>
+Comp_Kho -[norank].> I_CapPhat : <<use>>
+Comp_KK -[norank].> I_TonKho : <<use>>
+
+' Business -> Infrastructure Interfaces (Trái -> Phải)
+Comp_RBAC ..> I_Sec : <<use>>
+Comp_RBAC ..> I_DAM : <<use>>
+
+Comp_VT ..> I_DAM : <<use>>
+
+Comp_YCCP ..> I_DAM : <<use>>
+Comp_YCCP ..> I_Notif : <<use>>
+
+Comp_Kho ..> I_DAM : <<use>>
+Comp_Kho ..> I_Notif : <<use>>
+
+Comp_KK ..> I_DAM : <<use>>
+
+' Infrastructure -> Database (JDBC)
+Infra_DAM ..> I_JDBC : <<use>>
+
+@enduml

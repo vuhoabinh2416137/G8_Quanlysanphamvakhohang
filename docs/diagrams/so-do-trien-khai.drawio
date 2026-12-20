@@ -1,0 +1,121 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-11-23T12:00:00.000Z" agent="Mozilla/5.0" version="24.7.17" type="device">
+  <diagram id="deployment-bw-uml" name="Sơ đồ triển khai hệ thống">
+    <mxGraphModel dx="1760" dy="980" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="980" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="frame" value="Sơ đồ triển khai hệ thống Quản lý vật tư và kho hàng nội bộ (UML 2.5)" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;width=520;height=30;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=12;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="1720" height="940" as="geometry" />
+        </mxCell>
+        <mxCell id="node_pc" value="«device»&lt;br&gt;&lt;b&gt;Máy trạm người dùng&lt;/b&gt;&lt;br&gt;(PC / Laptop)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=14;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="50" y="75" width="300" height="245" as="geometry" />
+        </mxCell>
+        <mxCell id="env_browser" value="«execution environment»&lt;br&gt;&lt;b&gt;Trình duyệt Web&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=10;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="68" y="154" width="250" height="148" as="geometry" />
+        </mxCell>
+        <mxCell id="art_spa" value="«artifact»&lt;br&gt;&lt;b&gt;warehouse-spa.zip&lt;/b&gt;&lt;br&gt;(Giao diện Web SPA)" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=12;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="86" y="210" width="206" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="node_printer" value="«device»&lt;br&gt;&lt;b&gt;Máy in phiếu &amp;amp; Tem mã vạch&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=14;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="50" y="405" width="300" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="art_printer" value="«artifact»&lt;br&gt;&lt;b&gt;Print Spooler Driver&lt;/b&gt;&lt;br&gt;(In phiếu kho &amp;amp; tem mã vạch)" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=12;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="76" y="470" width="236" height="76" as="geometry" />
+        </mxCell>
+        <mxCell id="node_pda" value="«device»&lt;br&gt;&lt;b&gt;Thiết bị cầm tay PDA Quét mã&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=14;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="50" y="655" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="env_pda" value="«execution environment»&lt;br&gt;&lt;b&gt;Mobile Web Browser&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=10;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="68" y="722" width="250" height="154" as="geometry" />
+        </mxCell>
+        <mxCell id="art_pda" value="«artifact»&lt;br&gt;&lt;b&gt;pda-scanner.pwa&lt;/b&gt;&lt;br&gt;(Quét mã vạch kiểm kho)" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=12;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="86" y="778" width="206" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="node_dmz" value="«device»&lt;br&gt;&lt;b&gt;Tường lửa &amp;amp; VPN Nội bộ&lt;/b&gt;&lt;br&gt;(Firewall / DMZ)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=14;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="505" y="145" width="300" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="env_nginx" value="«execution environment»&lt;br&gt;&lt;b&gt;Web Server &amp;amp; Reverse Proxy&lt;/b&gt;&lt;br&gt;&lt;b&gt;(Nginx)&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=10;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="523" y="230" width="250" height="206" as="geometry" />
+        </mxCell>
+        <mxCell id="art_nginx" value="«artifact»&lt;br&gt;&lt;b&gt;nginx.conf&lt;/b&gt;&lt;br&gt;{tls = 1.3, port = 443,&lt;br&gt;gzip = on}" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=12;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="541" y="308" width="206" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="node_app" value="«device»&lt;br&gt;&lt;b&gt;Máy chủ Ứng dụng&lt;/b&gt;&lt;br&gt;(Application Server - Linux)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=16;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="955" y="75" width="330" height="820" as="geometry" />
+        </mxCell>
+        <mxCell id="env_jvm" value="«execution environment»&lt;br&gt;&lt;b&gt;JVM OpenJDK 17 / Spring Boot&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=12;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="975" y="160" width="282" height="714" as="geometry" />
+        </mxCell>
+        <mxCell id="art_jar" value="«artifact»&lt;br&gt;&lt;b&gt;warehouse-app.jar&lt;/b&gt;" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=12;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="995" y="226" width="236" height="354" as="geometry" />
+        </mxCell>
+        <mxCell id="comp_rest" value="REST Controllers" style="shape=component;align=center;spacingLeft=22;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1015" y="292" width="196" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="comp_svc" value="Business Services" style="shape=component;align=center;spacingLeft=22;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1015" y="360" width="196" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="comp_dam" value="DAM / DAO" style="shape=component;align=center;spacingLeft=22;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1015" y="428" width="196" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="comp_sec" value="Security &amp; Audit" style="shape=component;align=center;spacingLeft=22;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1015" y="496" width="196" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="spec_app" value="«deployment spec»&lt;br&gt;&lt;b&gt;AppConfig&lt;/b&gt;&lt;hr size='1' noshade style='border-color:#000000;'&gt;execution = thread-pool&lt;br&gt;transaction = ACID&lt;br&gt;port = 8080&lt;br&gt;maxConnections = 50&lt;br&gt;auth = Stateless JWT" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="995" y="608" width="236" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="node_db" value="«device»&lt;br&gt;&lt;b&gt;Máy chủ Cơ sở Dữ liệu&lt;/b&gt;&lt;br&gt;(Database Server - Linux)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=14;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="1435" y="75" width="285" height="282" as="geometry" />
+        </mxCell>
+        <mxCell id="env_pg" value="«execution environment»&lt;br&gt;&lt;b&gt;PostgreSQL 16 RDBMS&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=10;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="1453" y="162" width="238" height="176" as="geometry" />
+        </mxCell>
+        <mxCell id="db_main" value="«database»&lt;br&gt;&lt;b&gt;warehouse_db&lt;/b&gt;&lt;br&gt;(24 bảng 3NF)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1476" y="222" width="184" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="node_nas" value="«device»&lt;br&gt;&lt;b&gt;Hệ thống Lưu trữ Sao lưu&lt;/b&gt;&lt;br&gt;(Backup NAS)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=14;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="1435" y="440" width="285" height="172" as="geometry" />
+        </mxCell>
+        <mxCell id="art_backup" value="«artifact»&lt;br&gt;&lt;b&gt;backup-YYYYMMDD.sql.gz&lt;/b&gt;&lt;br&gt;(Cron 02:00 AM)" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=12;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="1456" y="520" width="232" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="node_smtp" value="«device»&lt;br&gt;&lt;b&gt;Máy chủ Thư điện tử&lt;/b&gt;&lt;br&gt;(SMTP Mail Server)" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=14;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="1435" y="680" width="285" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="env_smtp" value="«execution environment»&lt;br&gt;&lt;b&gt;SMTP Relay Service&lt;/b&gt;" style="shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0;darkOpacity2=0;size=10;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11.5;verticalAlign=top;spacingTop=5;" vertex="1" parent="1">
+          <mxGeometry x="1453" y="764" width="238" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="art_mail" value="«artifact»&lt;br&gt;&lt;b&gt;mail-notification-relay&lt;/b&gt;" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=10;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="1471" y="818" width="194" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="c_pc_dmz" value="HTTPS / TLS 1.3&lt;br&gt;(Port 443)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;dashed=0;html=1;strokeColor=#000000;strokeWidth=1.4;fontColor=#000000;fontFamily=Arial;fontSize=10.5;labelBackgroundColor=#FFFFFF;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.16;entryDx=0;entryDy=0;" edge="1" parent="1" source="node_pc" target="node_dmz">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_pc_printer" value="IPP / RAW Print (Port 9100)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;dashed=0;html=1;strokeColor=#000000;strokeWidth=1.4;fontColor=#000000;fontFamily=Arial;fontSize=10.5;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;" edge="1" parent="1" source="node_pc" target="node_printer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_pda_dmz" value="HTTPS / TLS 1.3&lt;br&gt;(Port 443)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;dashed=0;html=1;strokeColor=#000000;strokeWidth=1.4;fontColor=#000000;fontFamily=Arial;fontSize=10.5;labelBackgroundColor=#FFFFFF;exitX=1.0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.0;entryY=0.74;entryDx=0;entryDy=0;" edge="1" parent="1" source="node_pda" target="node_dmz">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="427" y="775" />
+              <mxPoint x="427" y="375" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c_dmz_app" value="HTTP Internal&lt;br&gt;(Port 8080)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;dashed=0;html=1;strokeColor=#000000;strokeWidth=1.4;fontColor=#000000;fontFamily=Arial;fontSize=10.5;labelBackgroundColor=#FFFFFF;exitX=1.0;exitY=0.53;exitDx=0;exitDy=0;entryX=0.0;entryY=0.285;entryDx=0;entryDy=0;" edge="1" parent="1" source="node_dmz" target="node_app">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_app_db" value="JDBC / TCP-IP + SSL&lt;br&gt;(Port 5432)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;dashed=0;html=1;strokeColor=#000000;strokeWidth=1.4;fontColor=#000000;fontFamily=Arial;fontSize=10.5;labelBackgroundColor=#FFFFFF;exitX=1.0;exitY=0.17;exitDx=0;exitDy=0;entryX=0.0;entryY=0.51;entryDx=0;entryDy=0;" edge="1" parent="1" source="node_app" target="node_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_db_nas" value="SSH / SFTP Cron Backup (02:00 AM)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=open;dashed=1;html=1;strokeColor=#000000;strokeWidth=1.4;fontColor=#000000;fontFamily=Arial;fontSize=10.5;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;" edge="1" parent="1" source="node_db" target="node_nas">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_app_smtp" value="SMTP / STARTTLS&lt;br&gt;(Port 587)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=none;dashed=0;html=1;strokeColor=#000000;strokeWidth=1.4;fontColor=#000000;fontFamily=Arial;fontSize=10.5;labelBackgroundColor=#FFFFFF;exitX=1.0;exitY=0.87;exitDx=0;exitDy=0;entryX=0.0;entryY=0.51;entryDx=0;entryDy=0;" edge="1" parent="1" source="node_app" target="node_smtp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

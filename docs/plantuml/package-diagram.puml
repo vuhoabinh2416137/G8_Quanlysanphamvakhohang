@@ -1,0 +1,210 @@
+@startuml package-diagram
+!theme plain
+top to bottom direction
+skinparam packageStyle folder
+skinparam linetype polyline
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam TitleFontSize 15
+skinparam TitleFontStyle bold
+skinparam ArrowColor #1A1A1A
+skinparam ArrowFontSize 10
+skinparam Nodesep 18
+skinparam Ranksep 42
+
+title Sơ đồ Gói và Kiến trúc Phân tầng (Package Diagram - UML 2.5)\nHệ thống Quản lý Vật tư và Kho hàng Nội bộ Tổ chức (5 Tầng)
+
+' =======================================================
+' TẦNG 1: HCI (Human-Computer Interaction)
+' =======================================================
+package "Tầng Giao diện Người dùng (HCI Layer)" as L_HCI #FFFDE7 {
+    package "com.warehouse.ui.web" as pkg_ui_web {
+        class DashboardView
+        class VatTuView
+        class YeuCauCapPhatView
+        class NhapXuatKhoView
+        class KiemKeBaoCaoView
+        DashboardView -[hidden]down- VatTuView
+        VatTuView -[hidden]down- YeuCauCapPhatView
+        YeuCauCapPhatView -[hidden]down- NhapXuatKhoView
+        NhapXuatKhoView -[hidden]down- KiemKeBaoCaoView
+    }
+    package "com.warehouse.ui.controller" as pkg_ui_ctrl {
+        class AuthController
+        class VatTuController
+        class YeuCauCapPhatController
+        class NhapKhoController
+        class XuatKhoController
+        class KiemKeController
+        AuthController -[hidden]down- VatTuController
+        VatTuController -[hidden]down- YeuCauCapPhatController
+        YeuCauCapPhatController -[hidden]down- NhapKhoController
+        NhapKhoController -[hidden]down- XuatKhoController
+        XuatKhoController -[hidden]down- KiemKeController
+    }
+}
+
+' =======================================================
+' TẦNG 2: PD (Problem Domain)
+' =======================================================
+package "Tầng Miền Nghiệp vụ (PD - Problem Domain Layer)" as L_PD #E8F5E9 {
+    package "com.warehouse.service" as pkg_service {
+        interface AuthService
+        interface VatTuService
+        interface YeuCauCapPhatService
+        interface NhapKhoService
+        interface XuatKhoService
+        interface TonKhoService
+        interface KiemKeService
+        AuthService -[hidden]down- NhapKhoService
+        VatTuService -[hidden]down- XuatKhoService
+        YeuCauCapPhatService -[hidden]down- TonKhoService
+        NhapKhoService -[hidden]down- KiemKeService
+    }
+
+    package "com.warehouse.domain.identity" as pkg_dom_id {
+        class NhanVien
+        class TaiKhoan
+        class VaiTro
+        class Quyen
+        class NhatKyKiemToan
+        NhanVien -[hidden]down- TaiKhoan
+        TaiKhoan -[hidden]down- VaiTro
+        VaiTro -[hidden]down- Quyen
+        Quyen -[hidden]down- NhatKyKiemToan
+    }
+    package "com.warehouse.domain.material" as pkg_dom_mat {
+        class DanhMuc
+        class VatTu
+        class DinhMucTonKho
+        DanhMuc -[hidden]down- VatTu
+        VatTu -[hidden]down- DinhMucTonKho
+    }
+    package "com.warehouse.domain.allocation" as pkg_dom_alloc {
+        class PhongBan
+        class YeuCauCapPhat
+        class ChiTietYeuCau
+        PhongBan -[hidden]down- YeuCauCapPhat
+        YeuCauCapPhat -[hidden]down- ChiTietYeuCau
+    }
+    package "com.warehouse.domain.inventory" as pkg_dom_inv {
+        class Kho
+        class ViTriKho
+        class TonKho
+        class TheKho
+        class PhieuNhapKho
+        class PhieuXuatKho
+        class BienBanBanGiao
+        class PhienKiemKe
+        Kho -[hidden]down- TonKho
+        ViTriKho -[hidden]down- TheKho
+        TonKho -[hidden]down- PhieuNhapKho
+        TheKho -[hidden]down- PhieuXuatKho
+        PhieuNhapKho -[hidden]down- BienBanBanGiao
+        PhieuXuatKho -[hidden]down- PhienKiemKe
+    }
+}
+
+' =======================================================
+' TẦNG 3 & 4: PA (Physical Architecture) & DM (Data Management)
+' =======================================================
+package "Tầng Hạ tầng Vật lý (PA Layer)" as L_PA #F3E5F5 {
+    package "com.warehouse.infrastructure.security" as pkg_pa_sec {
+        class JwtTokenProvider
+        class BCryptPasswordEncoder
+        class RbacSecurityFilter
+        JwtTokenProvider -[hidden]down- BCryptPasswordEncoder
+        BCryptPasswordEncoder -[hidden]down- RbacSecurityFilter
+    }
+    package "com.warehouse.infrastructure.mail" as pkg_pa_mail {
+        class SmtpEmailService
+        class AlertTemplateBuilder
+        SmtpEmailService -[hidden]down- AlertTemplateBuilder
+    }
+}
+
+package "Tầng Quản lý Dữ liệu (DM Layer)" as L_DM #E3F2FD {
+    package "com.warehouse.dam" as pkg_dm_dam {
+        abstract class "AbstractDAM<T, ID>" as AbstractDAM
+        class TaiKhoanDAM
+        class VatTuDAM
+        class YeuCauCapPhatDAM
+        class TonKhoDAM
+        class PhieuNhapKhoDAM
+        class PhieuXuatKhoDAM
+        class PhienKiemKeDAM
+        AbstractDAM -[hidden]down- YeuCauCapPhatDAM
+        TaiKhoanDAM -[hidden]down- TonKhoDAM
+        VatTuDAM -[hidden]down- PhieuNhapKhoDAM
+        YeuCauCapPhatDAM -[hidden]down- PhieuXuatKhoDAM
+        TonKhoDAM -[hidden]down- PhienKiemKeDAM
+    }
+    package "com.warehouse.db" as pkg_dm_db {
+        class HikariConnectionPool
+        class AcidTransactionManager
+        HikariConnectionPool -[hidden]down- AcidTransactionManager
+    }
+}
+
+' =======================================================
+' TẦNG 5: FOUNDATION LAYER
+' =======================================================
+package "Tầng Nền tảng Dùng chung (Foundation Layer)" as L_Found #ECEFF1 {
+    package "com.warehouse.foundation.exception" as pkg_found_exc {
+        class BusinessException
+        class InsufficientStockException
+        class InventoryLockedException
+        BusinessException -[hidden]down- InsufficientStockException
+        InsufficientStockException -[hidden]down- InventoryLockedException
+    }
+    package "com.warehouse.foundation.util" as pkg_found_util {
+        class BarcodeGenerator
+        class DateTimeUtils
+        class ValidationUtils
+        BarcodeGenerator -[hidden]down- DateTimeUtils
+        DateTimeUtils -[hidden]down- ValidationUtils
+    }
+}
+
+' =======================================================
+' ÉP XẾP CHỒNG 5 TẦNG THẲNG ĐỨNG (PA bên trái, DM bên phải)
+' =======================================================
+KiemKeBaoCaoView -[hidden]down- AuthService
+KiemKeController -[hidden]down- VatTuService
+
+NhatKyKiemToan -[hidden]down- JwtTokenProvider
+ChiTietYeuCau -[hidden]down- SmtpEmailService
+DinhMucTonKho -[hidden]down- AbstractDAM
+PhienKiemKe -[hidden]down- HikariConnectionPool
+SmtpEmailService -[hidden]right- AbstractDAM
+
+RbacSecurityFilter -[hidden]down- BusinessException
+AcidTransactionManager -[hidden]down- BarcodeGenerator
+
+' =======================================================
+' QUAN HỆ PHỤ THUỘC <<import>> VÀ <<access>> (Top-Down)
+' =======================================================
+pkg_ui_web ..> pkg_ui_ctrl : <<access>>
+pkg_ui_ctrl ..> pkg_service : <<import>>
+
+pkg_service ..> pkg_dom_id : <<import>>
+pkg_service ..> pkg_dom_mat : <<import>>
+pkg_service ..> pkg_dom_alloc : <<import>>
+pkg_service ..> pkg_dom_inv : <<import>>
+
+pkg_service -[norank].> pkg_dm_dam : <<access>>
+pkg_service -[norank].> pkg_pa_sec : <<access>>
+pkg_service -[norank].> pkg_pa_mail : <<access>>
+
+pkg_dm_dam ..> pkg_dm_db : <<access>>
+pkg_dm_dam -[norank].> pkg_dom_mat : <<import>>
+pkg_dm_dam -[norank].> pkg_dom_inv : <<import>>
+pkg_dm_dam -[norank].> pkg_dom_alloc : <<import>>
+pkg_dm_dam -[norank].> pkg_dom_id : <<import>>
+
+pkg_ui_ctrl -[norank].> pkg_found_exc : <<access>>
+pkg_service -[norank].> pkg_found_exc : <<access>>
+pkg_service -[norank].> pkg_found_util : <<access>>
+pkg_dm_db ..> pkg_found_exc : <<access>>
+
+@enduml

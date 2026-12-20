@@ -1,0 +1,379 @@
+@startuml domain-class-diagram
+!theme plain
+top to bottom direction
+skinparam linetype polyline
+skinparam classAttributeIconSize 0
+skinparam classFontSize 10
+skinparam defaultFontName "Arial"
+skinparam nodesep 28
+skinparam ranksep 42
+set namespaceSeparator none
+
+title Biểu đồ Lớp Mô hình Lĩnh vực (Domain Model - 24 Thực thể)\nHệ thống Quản lý Kho hàng và Vật tư Nội bộ Tổ chức (IT3120 - Nhóm 8)
+
+' ===== NHOM NHAN VIEN & PHAN QUYEN =====
+package "Nhân viên & Phân quyền (RBAC)" #F3E5F5 {
+    class NhanVien <<entity>> {
+        - maNV: String
+        - hoTen: String
+        - cccd: String
+        - ngaySinh: Date
+        - gioiTinh: String
+        - diaChi: String
+        - dienThoai: String
+        - email: String
+        - chucVu: String
+        - trangThai: String
+        --
+        + layThongTin(): NhanVien
+    }
+
+    class TaiKhoan <<entity>> {
+        - tenDangNhap: String
+        - matKhauHash: String
+        - trangThai: TrangThaiTaiKhoan
+        - lanDangNhapCuoi: DateTime
+        --
+        + kiemTraMatKhau(mk: String): Boolean
+        + doiMatKhau(mkMoi: String): void
+    }
+
+    class VaiTro <<entity>> {
+        - maVaiTro: String
+        - tenVaiTro: String
+        - moTa: String
+    }
+
+    class Quyen <<entity>> {
+        - maQuyen: String
+        - tenQuyen: String
+        - phanHe: String
+        - moTa: String
+    }
+
+    class NhatKyKiemToan <<entity>> {
+        - maLog: Long
+        - hanhDong: String
+        - doiTuong: String
+        - maDoiTuong: String
+        - chiTietThayDoi: String
+        - ipAddress: String
+        - thoiDiem: DateTime
+    }
+
+    enum TrangThaiTaiKhoan {
+        HOAT_DONG
+        TAM_KHOA
+        CHO_KICH_HOAT
+    }
+}
+
+' ===== NHOM YEU CAU & CAP PHAT NOI BO =====
+package "Quản lý Yêu cầu & Cấp phát Nội bộ" #E8F5E9 {
+    class PhongBan <<entity>> {
+        - maPhongBan: String
+        - tenPhongBan: String
+        - dienThoai: String
+        - diaDiem: String
+        - dinhMucKy: Double
+        - moTa: String
+        - trangThai: String
+        --
+        + layDanhSachYeuCau(): List<YeuCauCapPhat>
+        + kiemTraHanMucConLai(): Boolean
+    }
+
+    class YeuCauCapPhat <<entity>> {
+        - maYeuCau: String
+        - ngayYeuCau: DateTime
+        - ngayDuyet: DateTime
+        - mucDichSuDung: String
+        - ghiChu: String
+        - lyDoTuChoi: String
+        - trangThai: TrangThaiYeuCau
+        --
+        + guiYeuCau(): void
+        + duyet(): void
+        + tuChoi(lyDo: String): void
+    }
+
+    class ChiTietYeuCau <<entity>> {
+        - soLuongYeuCau: Integer
+        - soLuongDuyet: Integer
+        - ghiChu: String
+    }
+
+    enum TrangThaiYeuCau {
+        MOI_TAO
+        CHO_DUYET
+        DA_DUYET
+        TU_CHOI
+        DANG_XUAT_KHO
+        HOAN_THANH
+        DA_HUY
+    }
+}
+
+' ===== NHOM VAT TU =====
+package "Quản lý Vật tư" #FFFDE7 {
+    class DanhMuc <<entity>> {
+        - maDanhMuc: String
+        - tenDanhMuc: String
+        - moTa: String
+        --
+        + layDanhSachVatTu(): List<VatTu>
+    }
+
+    class VatTu <<entity>> {
+        - maVT: String
+        - tenVT: String
+        - donViTinh: String
+        - quyCach: String
+        - nguongTonKho: Integer
+        - hinhAnhURL: String
+        - trangThai: TrangThaiVT
+        --
+        + layThongTin(): VatTu
+        + capNhat(): void
+        + kiemTraTonKho(): Boolean
+    }
+
+    enum TrangThaiVT {
+        DANG_SU_DUNG
+        TAM_NGUNG
+        NGUNG_SU_DUNG
+    }
+}
+
+' ===== NHOM KHO HANG =====
+package "Quản lý Kho hàng" #E0F0FF {
+    class Kho <<entity>> {
+        - maKho: String
+        - tenKho: String
+        - diaChi: String
+        - dienThoai: String
+        - nguoiQuanLy: NhanVien
+        --
+        + layTonKho(): List<TonKho>
+        + kiemKe(): PhienKiemKe
+    }
+
+    class ViTriKho <<entity>> {
+        - maViTri: String
+        - khuVuc: String
+        - ke: String
+        - tang: String
+        --
+        + layTonKho(): Integer
+    }
+
+    class TonKho <<entity>> {
+        - soLuong: Integer
+        - soLuongDaGiuCho: Integer
+        - dangKhoaKiemKe: Boolean
+        - ngayCapNhat: DateTime
+        --
+        + layTonKhaDung(): Integer
+        + tang(soLuong: Integer): void
+        + giam(soLuong: Integer): void
+        + kiemTraNguong(): Boolean
+    }
+
+    class CanhBaoTonKho <<entity>> {
+        - maCanhBao: String
+        - tonHienTai: Integer
+        - nguongMin: Integer
+        - mucDoUuTien: String
+        - trangThai: String
+        - thoiDiemPhat: DateTime
+        --
+        + guiThongBaoThuKho(): void
+    }
+
+    class TheKho <<entity>> {
+        - maGiaoDich: Long
+        - loaiPhatSinh: String
+        - soLuongBienDong: Integer
+        - tonLuyKeSauGD: Integer
+        - maChungTuCanCu: String
+        - ngayGhiSo: DateTime
+        --
+        + ghiNhanBienDong(): void
+    }
+
+    class PhieuNhapKho <<entity>> {
+        - maPhieu: String
+        - ngayNhap: DateTime
+        - lyDoNhap: LyDoNhap
+        - maKhoNguon: String
+        - nguonNhap: String
+        - ghiChu: String
+        - trangThai: TrangThaiPhieu
+        --
+        + xacNhan(): void
+        + huyPhieu(): void
+    }
+
+    class MucNhap <<entity>> {
+        - soLuong: Integer
+        - viTriKe: String
+        - ghiChu: String
+    }
+
+    class PhieuXuatKho <<entity>> {
+        - maPhieu: String
+        - ngayXuat: DateTime
+        - lyDoXuat: LyDoXuat
+        - ghiChu: String
+        - trangThai: TrangThaiPhieu
+        --
+        + xacNhan(): void
+        + huyPhieu(): void
+    }
+
+    class MucXuat <<entity>> {
+        - soLuongYeuCau: Integer
+        - soLuongThucXuat: Integer
+        - ghiChu: String
+    }
+
+    class BienBanBanGiao <<entity>> {
+        - maBienBan: String
+        - ngayBanGiao: DateTime
+        - tinhTrangHienVat: String
+        - xacNhanHaiBen: Boolean
+        - ghiChu: String
+        --
+        + xacNhanBanGiaoHaiBen(): void
+    }
+
+    class PhienKiemKe <<entity>> {
+        - maPhien: String
+        - ngayKiemKe: DateTime
+        - phamVi: String
+        - trangThai: TrangThaiKiemKe
+        - ghiChu: String
+        --
+        + taoPhieuDieuChinh(): void
+    }
+
+    class MucKiemKe <<entity>> {
+        - soLuongHeThong: Integer
+        - soLuongThucTe: Integer
+        - chenhLech: Integer
+        - lyDo: String
+        --
+        + tinhChenhLech(): Integer
+    }
+
+    enum LyDoNhap {
+        PHAN_BO_CAP_TREN
+        HOAN_NHAP_PHONG_BAN
+        CHUYEN_KHO_DEN
+        CAN_DOI_KIEM_KE
+    }
+
+    enum LyDoXuat {
+        CAP_PHAT_PHONG_BAN
+        CHUYEN_KHO_DI
+        THANH_LY_HUY
+        CAN_DOI_KIEM_KE
+    }
+
+    enum TrangThaiPhieu {
+        MOI_TAO
+        DA_XAC_NHAN
+        DA_HUY
+    }
+
+    enum TrangThaiKiemKe {
+        DANG_KIEM_DEM
+        CHO_GIAI_TRINH
+        DA_PHE_DUYET
+        HOAN_THANH
+        DA_HUY
+    }
+}
+
+' ===== RELATIONSHIPS =====
+' Nhân sự & Phân quyền RBAC
+PhongBan "1" -right- "*" NhanVien : truc thuoc
+NhanVien "1" -- "0..1" TaiKhoan : so huu
+TaiKhoan "*" -- "*" VaiTro : duoc gan
+VaiTro "*" -- "*" Quyen : co quyen
+TaiKhoan "1" -- "*" NhatKyKiemToan : ghi nhan thao tac
+
+' Danh mục - Vật tư
+DanhMuc "0..1" -- "*" DanhMuc : chua
+DanhMuc "1" -- "*" VatTu : phan loai
+
+' Kho - Vị trí - Tồn kho - Cảnh báo
+Kho "1" *-- "1..*" ViTriKho : co
+Kho "1" -- "*" TonKho : theo doi tai kho
+VatTu "1" -- "*" TonKho : ton cua vat tu
+ViTriKho "0..1" -- "*" TonKho : luu tai
+TonKho "1" ..> "*" CanhBaoTonKho : phat canh bao
+
+' Yêu cầu cấp phát nội bộ
+PhongBan "1" -- "*" YeuCauCapPhat : tao yeu cau
+YeuCauCapPhat "1" *-- "1..*" ChiTietYeuCau : gom
+ChiTietYeuCau "*" -- "1" VatTu : chi dinh vat tu
+NhanVien "1" -- "*" YeuCauCapPhat : nguoi yeu cau
+NhanVien "0..1" -- "*" YeuCauCapPhat : nguoi phe duyet
+YeuCauCapPhat "0..1" -- "0..1" PhieuXuatKho : can cu xuat kho
+
+' Phiếu nhập kho
+PhieuNhapKho "1" *-- "1..*" MucNhap : chua
+MucNhap "*" -- "1" VatTu : nhap vat tu
+Kho "1" -- "*" PhieuNhapKho : nhan vao kho
+Kho "0..1" -- "*" PhieuNhapKho : kho nguon
+NhanVien "1" -- "*" PhieuNhapKho : nguoi lap
+PhongBan "0..1" -- "*" PhieuNhapKho : ban giao
+
+' Phiếu xuất kho & Bàn giao
+PhieuXuatKho "1" *-- "1..*" MucXuat : chua
+MucXuat "*" -- "1" VatTu : xuat vat tu
+Kho "1" -- "*" PhieuXuatKho : xuat tu kho
+Kho "0..1" -- "*" PhieuXuatKho : chuyen toi kho
+NhanVien "1" -- "*" PhieuXuatKho : nguoi lap
+PhongBan "0..1" -- "*" PhieuXuatKho : nhan cap phat
+PhieuXuatKho "1" -- "0..1" BienBanBanGiao : lap bien ban
+NhanVien "1" -- "*" BienBanBanGiao : giao / nhan
+
+' Thẻ kho (Sổ cái bất biến)
+Kho "1" -- "*" TheKho : so the kho
+VatTu "1" -- "*" TheKho : bien dong
+PhieuNhapKho "0..1" ..> "*" TheKho : tang ton
+PhieuXuatKho "0..1" ..> "*" TheKho : giam ton
+
+' Kiểm kê
+Kho "1" -- "*" PhienKiemKe : kiem ke tai
+PhienKiemKe "1" *-- "1..*" MucKiemKe : gom
+MucKiemKe "*" -- "1" VatTu : kiem dem
+NhanVien "1" -- "*" PhienKiemKe : thuc hien
+NhanVien "1" -- "*" Kho : quan ly
+
+' Neo bố cục gọn gàng tránh nhãn nổi và đan chéo
+TrangThaiYeuCau -[hidden]right-> PhongBan
+PhongBan -[hidden]right-> NhanVien
+NhanVien -[hidden]right-> TrangThaiTaiKhoan
+DanhMuc -[hidden]down-> VatTu
+TaiKhoan -[hidden]down-> NhatKyKiemToan
+VaiTro -[hidden]down-> Quyen
+
+' Ép toàn bộ gói Quản lý Kho hàng nằm bên dưới các gói trên
+NhatKyKiemToan -[hidden]down-> BienBanBanGiao
+Quyen -[hidden]down-> PhienKiemKe
+ChiTietYeuCau -[hidden]down-> PhieuXuatKho
+ChiTietYeuCau -[hidden]down-> Kho
+VatTu -[hidden]down-> TonKho
+VatTu -[hidden]down-> ViTriKho
+
+BienBanBanGiao -[hidden]right-> PhienKiemKe
+PhienKiemKe -[hidden]right-> PhieuXuatKho
+PhieuXuatKho -[hidden]right-> PhieuNhapKho
+PhieuNhapKho -[hidden]right-> TonKho
+TonKho -[hidden]down-> CanhBaoTonKho
+TonKho -[hidden]right-> TheKho
+
+@enduml

@@ -1,0 +1,485 @@
+@startuml database-physical-oo-erd
+!theme plain
+top to bottom direction
+skinparam linetype polyline
+skinparam roundcorner 4
+skinparam defaultFontName "Arial"
+skinparam classFontSize 10
+skinparam classAttributeFontSize 9
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam PackageTitleAlignment right
+skinparam nodesep 36
+skinparam ranksep 52
+hide circle
+set namespaceSeparator none
+
+title Sơ đồ Thực thể Liên kết Mức Vật lý theo Ký pháp Hướng Đối tượng (OO Physical ERD — UML 2.5)\nCSDL PostgreSQL 16: warehouse_db (24 Bảng chuẩn hóa 3NF) — Hệ thống Quản lý Kho hàng & Vật tư Nội bộ (Nhóm 8)
+
+' =============================================================================
+' NHÓM 1: TỔ CHỨC, NHÂN SỰ & BẢO MẬT RBAC
+' =============================================================================
+package "Tổ chức, Nhân sự & Bảo mật RBAC" as grp_rbac #F3E5F5 {
+    class quyen <<Table>> {
+        - ma_quyen : VARCHAR(50) <<PK, NOT NULL>>
+        - ten_quyen : VARCHAR(100) <<NOT NULL>>
+        - phan_he : VARCHAR(50) <<NOT NULL>>
+        - mo_ta : VARCHAR(255)
+        --
+        + PK_quyen(ma_quyen)
+    }
+
+    class vai_tro <<Table>> {
+        - ma_vai_tro : VARCHAR(30) <<PK, NOT NULL>>
+        - ten_vai_tro : VARCHAR(100) <<NOT NULL>>
+        - mo_ta : VARCHAR(255)
+        --
+        + PK_vai_tro(ma_vai_tro)
+    }
+
+    class vai_tro_quyen <<Table>> {
+        - ma_vai_tro : VARCHAR(30) <<PK, FK, NOT NULL>>
+        - ma_quyen : VARCHAR(50) <<PK, FK, NOT NULL>>
+        --
+        + PK_vai_tro_quyen(ma_vai_tro, ma_quyen)
+        + fk_vtq_vt(ma_vai_tro -> vai_tro) [CASCADE]
+        + fk_vtq_q(ma_quyen -> quyen) [CASCADE]
+    }
+
+    class tai_khoan_vai_tro <<Table>> {
+        - ten_dang_nhap : VARCHAR(50) <<PK, FK, NOT NULL>>
+        - ma_vai_tro : VARCHAR(30) <<PK, FK, NOT NULL>>
+        --
+        + PK_tai_khoan_vai_tro(ten_dang_nhap, ma_vai_tro)
+        + fk_tkvt_tk(ten_dang_nhap -> tai_khoan) [CASCADE]
+        + fk_tkvt_vt(ma_vai_tro -> vai_tro) [CASCADE]
+    }
+
+    class tai_khoan <<Table>> {
+        - ten_dang_nhap : VARCHAR(50) <<PK, NOT NULL>>
+        - mat_khau_hash : VARCHAR(255) <<NOT NULL>>
+        - ma_nv : VARCHAR(30) <<FK, NOT NULL, UNIQUE>>
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        - lan_dang_nhap_cuoi : TIMESTAMP
+        --
+        + PK_tai_khoan(ten_dang_nhap)
+        + fk_tk_nv(ma_nv -> nhan_vien)
+        + UQ_tk_ma_nv(ma_nv)
+        + CHK_tk_trang_thai(HOAT_DONG|TAM_KHOA|CHO_KICH_HOAT)
+    }
+
+    class nhat_ky_kiem_toan <<Table>> {
+        - id : BIGSERIAL <<PK, NOT NULL>>
+        - ten_dang_nhap : VARCHAR(50) <<FK, NOT NULL>>
+        - hanh_dong : VARCHAR(50) <<NOT NULL>>
+        - doi_tuong : VARCHAR(100) <<NOT NULL>>
+        - ma_doi_tuong : VARCHAR(50)
+        - chi_tiet_thay_doi : TEXT
+        - ip_address : VARCHAR(45)
+        - thoi_diem : TIMESTAMP <<NOT NULL, DEFAULT>>
+        --
+        + PK_nhat_ky_kiem_toan(id)
+        + fk_nkkt_tk(ten_dang_nhap -> tai_khoan)
+        + idx_audit_tk_thoidiem(ten_dang_nhap, thoi_diem)
+    }
+
+    class phong_ban <<Table>> {
+        - ma_phong_ban : VARCHAR(30) <<PK, NOT NULL>>
+        - ten_phong_ban : VARCHAR(150) <<NOT NULL>>
+        - dien_thoai : VARCHAR(20)
+        - dia_diem : VARCHAR(255)
+        - dinh_muc_ky : NUMERIC(15,2) <<NOT NULL, DEFAULT 0, CHECK>>
+        - mo_ta : TEXT
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        --
+        + PK_phong_ban(ma_phong_ban)
+        + CHK_pb_dinh_muc(dinh_muc_ky >= 0)
+        + CHK_pb_trang_thai(HOAT_DONG|NGUNG_HOAT_DONG)
+    }
+
+    class nhan_vien <<Table>> {
+        - ma_nv : VARCHAR(30) <<PK, NOT NULL>>
+        - ho_ten : VARCHAR(100) <<NOT NULL>>
+        - cccd : VARCHAR(20) <<UNIQUE>>
+        - ngay_sinh : DATE
+        - gioi_tinh : VARCHAR(10)
+        - dia_chi : VARCHAR(255)
+        - dien_thoai : VARCHAR(20) <<NOT NULL>>
+        - email : VARCHAR(100) <<NOT NULL, UNIQUE>>
+        - chuc_vu : VARCHAR(50) <<NOT NULL>>
+        - ma_phong_ban : VARCHAR(30) <<FK>>
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        - ngay_vao_lam : TIMESTAMP <<NOT NULL, DEFAULT>>
+        --
+        + PK_nhan_vien(ma_nv)
+        + fk_nv_phongban(ma_phong_ban -> phong_ban)
+        + UQ_nv_cccd(cccd), UQ_nv_email(email)
+        + CHK_nv_trang_thai(DANG_LAM_VIEC|NGHI_VIEC|TAM_NGHI)
+        + idx_nhanvien_phongban(ma_phong_ban)
+    }
+
+    quyen -[hidden]right-> vai_tro
+    vai_tro -[hidden]right-> phong_ban
+    phong_ban -[hidden]down-> nhan_vien
+    tai_khoan -[hidden]right-> nhan_vien
+    vai_tro_quyen -[hidden]right-> tai_khoan_vai_tro
+    tai_khoan_vai_tro -[hidden]right-> nhat_ky_kiem_toan
+}
+
+' =============================================================================
+' NHÓM 2: YÊU CẦU & PHÊ DUYỆT CẤP PHÁT
+' =============================================================================
+package "Yêu cầu & Phê duyệt Cấp phát" as grp_yc #FFF3E0 {
+    class yeu_cau_cap_phat <<Table>> {
+        - ma_yeu_cau : VARCHAR(30) <<PK, NOT NULL>>
+        - ma_phong_ban : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_nv_yeu_cau : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_nv_duyet : VARCHAR(30) <<FK>>
+        - ngay_yeu_cau : TIMESTAMP <<NOT NULL, DEFAULT>>
+        - ngay_duyet : TIMESTAMP
+        - muc_dich_su_dung : VARCHAR(255) <<NOT NULL>>
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        - ly_do_tu_choi : TEXT
+        - ghi_chu : TEXT
+        --
+        + PK_yeu_cau_cap_phat(ma_yeu_cau)
+        + fk_yccp_phongban(ma_phong_ban -> phong_ban)
+        + fk_yccp_nvyeucau(ma_nv_yeu_cau -> nhan_vien)
+        + fk_yccp_nvduyet(ma_nv_duyet -> nhan_vien)
+        + CHK_yccp_trang_thai(MOI_TAO..DA_HUY)
+        + idx_yeucau_trangthai(trang_thai)
+        + idx_yeucau_phongban(ma_phong_ban)
+    }
+
+    class chi_tiet_yeu_cau <<Table>> {
+        - id : BIGSERIAL <<PK, NOT NULL>>
+        - ma_yeu_cau : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_vt : VARCHAR(30) <<FK, NOT NULL>>
+        - so_luong_yeu_cau : INT <<NOT NULL, CHECK>>
+        - so_luong_duyet : INT <<NOT NULL, DEFAULT 0, CHECK>>
+        - ghi_chu : TEXT
+        --
+        + PK_chi_tiet_yeu_cau(id)
+        + fk_ctyc_yeucau(ma_yeu_cau -> yeu_cau_cap_phat) [CASCADE]
+        + fk_ctyc_sp(ma_vt -> vat_tu)
+        + chk_ctyc_duyet_le_yc(so_luong_duyet <= so_luong_yeu_cau)
+    }
+}
+
+' =============================================================================
+' NHÓM 3: DANH MỤC & VẬT TƯ
+' =============================================================================
+package "Danh mục & Vật tư" as grp_dm #E3F2FD {
+    class danh_muc <<Table>> {
+        - ma_danh_muc : VARCHAR(30) <<PK, NOT NULL>>
+        - ten_danh_muc : VARCHAR(150) <<NOT NULL>>
+        - mo_ta : TEXT
+        - ma_danh_muc_cha : VARCHAR(30) <<FK>>
+        - ngay_tao : TIMESTAMP <<NOT NULL, DEFAULT>>
+        --
+        + PK_danh_muc(ma_danh_muc)
+        + fk_danhmuc_cha(ma_danh_muc_cha -> danh_muc)
+    }
+
+    class vat_tu <<Table>> {
+        - ma_vt : VARCHAR(30) <<PK, NOT NULL>>
+        - ten_vt : VARCHAR(255) <<NOT NULL>>
+        - don_vi_tinh : VARCHAR(30) <<NOT NULL>>
+        - quy_cach : TEXT
+        - nguong_ton_kho : INT <<NOT NULL, DEFAULT 10, CHECK>>
+        - hinh_anh_url : VARCHAR(500)
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        - ma_danh_muc : VARCHAR(30) <<FK>>
+        - ngay_tao : TIMESTAMP <<NOT NULL, DEFAULT>>
+        --
+        + PK_vat_tu(ma_vt)
+        + fk_sp_danhmuc(ma_danh_muc -> danh_muc)
+        + CHK_sp_nguong_ton(nguong_ton_kho >= 0)
+        + CHK_sp_trang_thai(DANG_SU_DUNG|TAM_NGUNG|NGUNG_SU_DUNG)
+        + idx_vattu_danhmuc(ma_danh_muc)
+        + idx_vattu_trangthai(trang_thai)
+        .. ORM: VatTu ..
+    }
+}
+
+' =============================================================================
+' NHÓM 4: VẬN HÀNH NHẬP, XUẤT, BÀN GIAO & THẺ KHO
+' =============================================================================
+package "Vận hành Nhập, Xuất, Bàn giao & Thẻ kho" as grp_vh #E0F2F1 {
+    class phieu_xuat_kho <<Table>> {
+        - ma_phieu_xuat : VARCHAR(30) <<PK, NOT NULL>>
+        - ma_kho : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_nv_xuat : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_yeu_cau : VARCHAR(30) <<FK>>
+        - ma_phong_ban_nhan : VARCHAR(30) <<FK>>
+        - ma_kho_nhan : VARCHAR(30) <<FK>>
+        - ly_do_xuat : VARCHAR(50) <<NOT NULL, CHECK>>
+        - ngay_xuat : TIMESTAMP <<NOT NULL, DEFAULT>>
+        - ghi_chu : TEXT
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        --
+        + PK_phieu_xuat_kho(ma_phieu_xuat)
+        + fk_pxk_kho(ma_kho -> kho), fk_pxk_khonhan(ma_kho_nhan -> kho)
+        + fk_pxk_nv(ma_nv_xuat -> nhan_vien), fk_pxk_yeucau(ma_yeu_cau -> yeu_cau_cap_phat)
+        + fk_pxk_pbnhan(ma_phong_ban_nhan -> phong_ban)
+        + CHK_pxk_ly_do, CHK_pxk_trang_thai
+        + idx_pxk_ngayxuat(ngay_xuat), idx_pxk_phongban(ma_phong_ban_nhan)
+    }
+
+    class phieu_nhap_kho <<Table>> {
+        - ma_phieu_nhap : VARCHAR(30) <<PK, NOT NULL>>
+        - ma_kho : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_kho_nguon : VARCHAR(30) <<FK>>
+        - ma_nv_nhap : VARCHAR(30) <<FK, NOT NULL>>
+        - ly_do_nhap : VARCHAR(50) <<NOT NULL, CHECK>>
+        - ma_phong_ban_giao : VARCHAR(30) <<FK>>
+        - ngay_nhap : TIMESTAMP <<NOT NULL, DEFAULT>>
+        - ghi_chu : TEXT
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        --
+        + PK_phieu_nhap_kho(ma_phieu_nhap)
+        + fk_pnk_kho(ma_kho -> kho), fk_pnk_khonguon(ma_kho_nguon -> kho)
+        + fk_pnk_nv(ma_nv_nhap -> nhan_vien), fk_pnk_pbgiao(ma_phong_ban_giao -> phong_ban)
+        + CHK_pnk_ly_do, CHK_pnk_trang_thai
+        + idx_pnk_ngaynhap(ngay_nhap)
+    }
+
+    class bien_ban_ban_giao <<Table>> {
+        - ma_bien_ban : VARCHAR(30) <<PK, NOT NULL>>
+        - ma_phieu_xuat : VARCHAR(30) <<FK, NOT NULL, UNIQUE>>
+        - ma_nv_giao : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_nv_nhan : VARCHAR(30) <<FK, NOT NULL>>
+        - ngay_ban_giao : TIMESTAMP <<NOT NULL, DEFAULT>>
+        - tinh_trang_hien_vat : VARCHAR(255) <<NOT NULL, DEFAULT>>
+        - xac_nhan_hai_ben : BOOLEAN <<NOT NULL, DEFAULT TRUE>>
+        - ghi_chu : TEXT
+        --
+        + PK_bien_ban_ban_giao(ma_bien_ban)
+        + fk_bbbg_pxk(ma_phieu_xuat -> phieu_xuat_kho) [CASCADE, UNIQUE]
+        + fk_bbbg_nvgiao(ma_nv_giao -> nhan_vien)
+        + fk_bbbg_nvnhan(ma_nv_nhan -> nhan_vien)
+    }
+
+    class muc_xuat_kho <<Table>> {
+        - id : BIGSERIAL <<PK, NOT NULL>>
+        - ma_phieu_xuat : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_vt : VARCHAR(30) <<FK, NOT NULL>>
+        - so_luong_yeu_cau : INT <<NOT NULL, CHECK>>
+        - so_luong_thuc_xuat : INT <<NOT NULL, CHECK>>
+        - ghi_chu : TEXT
+        --
+        + PK_muc_xuat_kho(id)
+        + fk_muc_pxk_phieu(ma_phieu_xuat -> phieu_xuat_kho) [CASCADE]
+        + fk_muc_pxk_sp(ma_vt -> vat_tu)
+        + chk_mucxuat_le_yc(so_luong_thuc_xuat <= so_luong_yeu_cau)
+    }
+
+    class muc_nhap_kho <<Table>> {
+        - id : BIGSERIAL <<PK, NOT NULL>>
+        - ma_phieu_nhap : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_vt : VARCHAR(30) <<FK, NOT NULL>>
+        - so_luong : INT <<NOT NULL, CHECK>>
+        - ma_vi_tri : VARCHAR(30) <<FK>>
+        - ghi_chu : TEXT
+        --
+        + PK_muc_nhap_kho(id)
+        + fk_muc_pnk_phieu(ma_phieu_nhap -> phieu_nhap_kho) [CASCADE]
+        + fk_muc_pnk_sp(ma_vt -> vat_tu)
+        + fk_muc_pnk_vitri(ma_vi_tri -> vi_tri_kho)
+        + CHK_mucnhap_sl(so_luong > 0)
+    }
+
+    class the_kho <<Table>> {
+        - id : BIGSERIAL <<PK, NOT NULL>>
+        - ma_kho : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_vt : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_phieu_nhap : VARCHAR(30) <<FK>>
+        - ma_phieu_xuat : VARCHAR(30) <<FK>>
+        - loai_phat_sinh : VARCHAR(30) <<NOT NULL, CHECK>>
+        - so_luong_bien_dong : INT <<NOT NULL, CHECK>>
+        - ton_luy_ke_sau_gd : INT <<NOT NULL, CHECK>>
+        - ma_chung_tu_can_cu : VARCHAR(50) <<NOT NULL>>
+        - ngay_ghi_so : TIMESTAMP <<NOT NULL, DEFAULT>>
+        --
+        + PK_the_kho(id)
+        + fk_thekho_kho, fk_thekho_sp, fk_thekho_pnk, fk_thekho_pxk
+        + chk_thekho_chungtu_xor(pnk XOR pxk)
+        + CHK_thekho_biendong(<> 0), CHK_thekho_luyke(>= 0)
+        + idx_thekho_kho_sp_ngay(ma_kho, ma_vt, ngay_ghi_so)
+    }
+
+    phieu_xuat_kho -[hidden]right-> phieu_nhap_kho
+    phieu_xuat_kho -[hidden]down-> muc_xuat_kho
+    phieu_nhap_kho -[hidden]down-> muc_nhap_kho
+    muc_xuat_kho -[hidden]right-> bien_ban_ban_giao
+    bien_ban_ban_giao -[hidden]right-> the_kho
+    the_kho -[hidden]right-> muc_nhap_kho
+}
+
+' =============================================================================
+' NHÓM 5: KHO BÃI, VỊ TRÍ & TỒN KHO
+' =============================================================================
+package "Kho bãi, Vị trí & Tồn kho" as grp_kho #E8F5E9 {
+    class kho <<Table>> {
+        - ma_kho : VARCHAR(30) <<PK, NOT NULL>>
+        - ten_kho : VARCHAR(150) <<NOT NULL>>
+        - dia_chi : VARCHAR(255) <<NOT NULL>>
+        - so_dien_thoai : VARCHAR(20)
+        - ma_quan_ly : VARCHAR(30) <<FK>>
+        - ngay_tao : TIMESTAMP <<NOT NULL, DEFAULT>>
+        --
+        + PK_kho(ma_kho)
+        + fk_kho_quanly(ma_quan_ly -> nhan_vien)
+    }
+
+    class vi_tri_kho <<Table>> {
+        - ma_vi_tri : VARCHAR(30) <<PK, NOT NULL>>
+        - ma_kho : VARCHAR(30) <<FK, NOT NULL>>
+        - khu_vuc : VARCHAR(50) <<NOT NULL>>
+        - ke : VARCHAR(50) <<NOT NULL>>
+        - tang : VARCHAR(50) <<NOT NULL>>
+        --
+        + PK_vi_tri_kho(ma_vi_tri)
+        + fk_vitri_kho(ma_kho -> kho) [CASCADE]
+    }
+
+    class ton_kho <<Table>> {
+        - ma_kho : VARCHAR(30) <<PK, FK, NOT NULL>>
+        - ma_vt : VARCHAR(30) <<PK, FK, NOT NULL>>
+        - so_luong : INT <<NOT NULL, DEFAULT 0, CHECK>>
+        - so_luong_da_giu_cho : INT <<NOT NULL, DEFAULT 0, CHECK>>
+        - dang_khoa_kiem_ke : BOOLEAN <<NOT NULL, DEFAULT FALSE>>
+        - ngay_cap_nhat : TIMESTAMP <<NOT NULL, DEFAULT>>
+        --
+        + PK_ton_kho(ma_kho, ma_vt)
+        + fk_tonkho_kho(ma_kho -> kho), fk_tonkho_vattu(ma_vt -> vat_tu)
+        + chk_tonkho_giucho(so_luong_da_giu_cho <= so_luong)
+        + idx_tonkho_soluong(so_luong)
+    }
+
+    class canh_bao_ton_kho <<Table>> {
+        - ma_canh_bao : VARCHAR(30) <<PK, NOT NULL>>
+        - ma_kho : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_vt : VARCHAR(30) <<FK, NOT NULL>>
+        - ton_hien_tai : INT <<NOT NULL, CHECK>>
+        - nguong_min : INT <<NOT NULL, CHECK>>
+        - muc_do_uu_tien : VARCHAR(20) <<NOT NULL, DEFAULT, CHECK>>
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        - thoi_diem_phat : TIMESTAMP <<NOT NULL, DEFAULT>>
+        --
+        + PK_canh_bao_ton_kho(ma_canh_bao)
+        + fk_cbtk_tonkho((ma_kho, ma_vt) -> ton_kho)
+        + CHK_cbtk_muc_do, CHK_cbtk_trang_thai
+        + idx_canhbao_trangthai(trang_thai)
+    }
+}
+
+' =============================================================================
+' NHÓM 6: KIỂM KÊ KHO HÀNG
+' =============================================================================
+package "Kiểm kê Kho hàng" as grp_kk #FFEBEE {
+    class phien_kiem_ke <<Table>> {
+        - ma_phien : VARCHAR(30) <<PK, NOT NULL>>
+        - ma_kho : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_nv_kiem_ke : VARCHAR(30) <<FK, NOT NULL>>
+        - ngay_bat_dau : TIMESTAMP <<NOT NULL, DEFAULT>>
+        - ngay_hoan_tat : TIMESTAMP
+        - pham_vi : VARCHAR(100)
+        - trang_thai : VARCHAR(30) <<NOT NULL, DEFAULT, CHECK>>
+        - ghi_chu : TEXT
+        --
+        + PK_phien_kiem_ke(ma_phien)
+        + fk_pkk_kho(ma_kho -> kho)
+        + fk_pkk_nv(ma_nv_kiem_ke -> nhan_vien)
+        + CHK_pkk_trang_thai(DANG_KIEM_DEM..DA_HUY)
+    }
+
+    class muc_kiem_ke <<Table>> {
+        - id : BIGSERIAL <<PK, NOT NULL>>
+        - ma_phien : VARCHAR(30) <<FK, NOT NULL>>
+        - ma_vt : VARCHAR(30) <<FK, NOT NULL>>
+        - so_luong_so_sach : INT <<NOT NULL, CHECK>>
+        - so_luong_thuc_te : INT <<NOT NULL, CHECK>>
+        - chenh_lech : INT <<NOT NULL>>
+        - ly_do_chenh_lech : TEXT
+        --
+        + PK_muc_kiem_ke(id)
+        + fk_muc_pkk_phien(ma_phien -> phien_kiem_ke) [CASCADE]
+        + fk_muc_pkk_sp(ma_vt -> vat_tu)
+        + chk_muckk_chenhlech(thuc_te - so_sach)
+    }
+}
+
+' =============================================================================
+' QUAN HỆ HƯỚNG ĐỐI TƯỢNG UML (LIÊN KẾT --, HỢP THÀNH *--, BẢN SỐ MULTIPLICITY)
+' =============================================================================
+
+' Danh mục & Vật tư
+danh_muc "0..1" -- "0..*" danh_muc : danh_muc_cha
+danh_muc "0..1" -- "0..*" vat_tu : phân loại >
+
+' RBAC & Nhân sự
+phong_ban "0..1" -- "0..*" nhan_vien : trực thuộc <
+nhan_vien "1" -left- "0..1" tai_khoan : sở hữu >
+tai_khoan "1" *-- "0..*" tai_khoan_vai_tro : gán vai trò >
+vai_tro "1" -- "0..*" tai_khoan_vai_tro : được gán >
+vai_tro "1" *-- "0..*" vai_tro_quyen : cấu hình >
+quyen "1" -- "0..*" vai_tro_quyen : cấp quyền >
+tai_khoan "1" -- "0..*" nhat_ky_kiem_toan : ghi nhật ký >
+
+' Yêu cầu cấp phát
+phong_ban "1" -- "0..*" yeu_cau_cap_phat : đề nghị >
+nhan_vien "1" -- "0..*" yeu_cau_cap_phat : lập / duyệt >
+yeu_cau_cap_phat "1" *-- "1..*" chi_tiet_yeu_cau : gồm chi tiết >
+vat_tu "1" -- "0..*" chi_tiet_yeu_cau : vật tư yêu cầu >
+
+' Kho & Tồn kho
+nhan_vien "0..1" -- "0..*" kho : quản lý >
+kho "1" *-- "0..*" vi_tri_kho : chứa vị trí >
+kho "1" -- "0..*" ton_kho : chứa tồn >
+vat_tu "1" -- "0..*" ton_kho : theo dõi tồn >
+ton_kho "1" -- "0..*" canh_bao_ton_kho : phát cảnh báo >
+
+' Nhập, Xuất, Bàn giao & Thẻ kho
+kho "1" -- "0..*" phieu_nhap_kho : nhập / nguồn >
+nhan_vien "1" -- "0..*" phieu_nhap_kho : thủ kho nhập >
+phong_ban "0..1" -- "0..*" phieu_nhap_kho : hoàn nhập >
+phieu_nhap_kho "1" *-- "1..*" muc_nhap_kho : gồm mục nhập >
+vat_tu "1" -- "0..*" muc_nhap_kho : nhập vật tư >
+vi_tri_kho "0..1" -- "0..*" muc_nhap_kho : xếp kệ >
+
+kho "1" -- "0..*" phieu_xuat_kho : xuất / đích >
+nhan_vien "1" -- "0..*" phieu_xuat_kho : thủ kho xuất >
+yeu_cau_cap_phat "0..1" -- "0..*" phieu_xuat_kho : căn cứ xuất >
+phong_ban "0..1" -- "0..*" phieu_xuat_kho : nhận cấp phát >
+phieu_xuat_kho "1" *-- "1..*" muc_xuat_kho : gồm mục xuất >
+vat_tu "1" -- "0..*" muc_xuat_kho : xuất vật tư >
+phieu_xuat_kho "1" -- "0..1" bien_ban_ban_giao : lập biên bản >
+nhan_vien "1" -- "0..*" bien_ban_ban_giao : giao / nhận >
+
+kho "1" -- "0..*" the_kho : thẻ kho >
+vat_tu "1" -- "0..*" the_kho : biến động >
+phieu_nhap_kho "0..1" -- "0..*" the_kho : tăng tồn (XOR) >
+phieu_xuat_kho "0..1" -- "0..*" the_kho : giảm tồn (XOR) >
+
+' Kiểm kê
+kho "1" -- "0..*" phien_kiem_ke : kiểm kê tại >
+nhan_vien "1" -- "0..*" phien_kiem_ke : chủ trì >
+phien_kiem_ke "1" *-- "1..*" muc_kiem_ke : gồm mục kiểm kê >
+vat_tu "1" -- "0..*" muc_kiem_ke : đối soát >
+
+' Neo bố cục gọn
+phong_ban -[hidden]right-> yeu_cau_cap_phat
+yeu_cau_cap_phat -[hidden]right-> danh_muc
+chi_tiet_yeu_cau -[hidden]right-> vat_tu
+nhan_vien -[hidden]down-> phieu_xuat_kho
+chi_tiet_yeu_cau -[hidden]down-> phieu_nhap_kho
+vat_tu -[hidden]down-> kho
+vat_tu -[hidden]down-> ton_kho
+kho -[hidden]right-> phieu_xuat_kho
+the_kho -[hidden]right-> ton_kho
+muc_nhap_kho -[hidden]right-> vi_tri_kho
+the_kho -[hidden]down-> phien_kiem_ke
+ton_kho -[hidden]down-> phien_kiem_ke
+
+@enduml

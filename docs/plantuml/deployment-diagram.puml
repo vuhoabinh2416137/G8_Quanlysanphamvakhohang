@@ -1,0 +1,108 @@
+@startuml deployment-diagram
+!theme plain
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam TitleFontSize 16
+skinparam TitleFontStyle bold
+skinparam nodeFontSize 12
+skinparam artifactFontSize 11
+skinparam componentFontSize 11
+skinparam databaseFontSize 11
+skinparam ArrowColor #1A1A1A
+skinparam ArrowThickness 1.3
+skinparam ArrowFontSize 10
+skinparam Nodesep 108
+skinparam Ranksep 205
+
+title Sơ đồ Triển khai Hệ thống (Deployment Diagram - UML 2.5)\nHệ thống Quản lý Vật tư và Kho hàng Nội bộ Tổ chức (Nhóm 8 - IT3120)
+
+' =======================================================
+' 0 & 1. CLIENT TIER & PRINTER (Cột 1 - Trái)
+' =======================================================
+node "Máy in phiếu &\nTem mã vạch" as Printer <<device>> {
+    artifact "Print Spooler Driver\n(In phiếu kho & tem)" as PrintDriver <<artifact>>
+}
+
+together {
+    node "Máy trạm người dùng\n(PC / Laptop)" as PC <<device>> {
+        node "Trình duyệt Web" as WebBrowser <<execution environment>> {
+            artifact "warehouse-spa.zip\n(Giao diện Web SPA)" as WebSPA <<artifact>>
+        }
+    }
+
+    node "Thiết bị cầm tay\nPDA Quét mã" as PDA <<device>> {
+        node "Mobile Web Browser" as MobileBrowser <<execution environment>> {
+            artifact "pda-scanner.pwa\n(Quét mã vạch kiểm kho)" as PDAScanner <<artifact>>
+        }
+    }
+
+    PC -[hidden]down- PDA
+}
+
+Printer -right- PC : IPP / RAW Print\n(Port 9100)
+
+' =======================================================
+' 2. SECURITY / DMZ TIER (Tường lửa & Reverse Proxy)
+' =======================================================
+node "Tường lửa & VPN Nội bộ\n(Firewall / DMZ)" as FirewallDMZ <<device>> {
+    node "Web Server & Reverse Proxy\n(Nginx)" as Nginx <<execution environment>> {
+        artifact "nginx.conf\n{tls = 1.3, port = 443, gzip = on}" as NginxConf <<artifact>>
+    }
+}
+
+' =======================================================
+' 3. APPLICATION SERVER TIER (Máy chủ Ứng dụng)
+' =======================================================
+node "Máy chủ Ứng dụng\n(Application Server - Linux)" as AppServer <<device>> {
+    node "JVM OpenJDK 17 / Spring Boot" as JVM <<execution environment>> {
+        artifact "warehouse-app.jar" as AppJar <<artifact>> {
+            component "REST Controllers" as REST
+            component "Business Services" as Services
+            component "DAM / DAO" as DAM
+            component "Security & Audit" as SecAudit
+        }
+
+        rectangle "<b>AppConfig</b>\n--\nexecution = thread-pool\ntransaction = ACID\nport = 8080\nmaxConnections = 50\nauth = Stateless JWT" as AppSpec <<deployment spec>>
+    }
+}
+
+' =======================================================
+' 4. DATABASE & EXTERNAL SERVICE TIER
+' =======================================================
+node "Máy chủ Cơ sở Dữ liệu\n(Database Server - Linux)" as DBServer <<device>> {
+    node "PostgreSQL 16 RDBMS" as PostgreSQL <<execution environment>> {
+        database "warehouse_db\n(24 bảng 3NF)" as WarehouseDB <<database>>
+    }
+}
+
+node "Máy chủ Thư điện tử\n(SMTP Mail Server)" as MailServer <<device>> {
+    node "SMTP Relay Service" as SMTPRelay <<execution environment>> {
+        artifact "mail-notification-relay" as MailArtifact <<artifact>>
+    }
+}
+
+' =======================================================
+' 5. BACKUP STORAGE TIER (Lưu trữ Sao lưu Độc lập)
+' =======================================================
+node "Hệ thống Lưu trữ Sao lưu\n(Backup NAS)" as BackupNAS <<device>> {
+    artifact "backup-YYYYMMDD.sql.gz\n(Cron 02:00 AM)" as BackupDump <<artifact>>
+}
+
+' =======================================================
+' 6. NETWORK PROTOCOLS & DEPLOYMENT LINKS
+' =======================================================
+PC -right- Nginx : HTTPS / TLS 1.3\n(Port 443)
+PDA -right- Nginx : HTTPS / TLS 1.3\n(Port 443)
+
+Nginx -right- JVM : HTTP Internal\n(Port 8080)
+
+MailServer -[hidden]down- DBServer
+DBServer -[hidden]down- BackupNAS
+
+JVM -right- SMTPRelay : SMTP / STARTTLS\n(Port 587)
+JVM -right- PostgreSQL : JDBC / TCP-IP + SSL\n(Port 5432)
+
+PostgreSQL .down.> BackupDump : SSH / SFTP Cron Backup\n(02:00 AM)
+
+@enduml

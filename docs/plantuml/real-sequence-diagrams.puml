@@ -1,0 +1,339 @@
+@startuml real-seq-uc01-rbac
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+skinparam sequenceMessageAlign center
+
+title Sơ đồ Tương tác Thực tế (Real Design Sequence): UC01 - Quản trị Người dùng & Phân quyền RBAC\n(Chủ trì: Vũ Hòa Bình - TV1 | Chuẩn Slide 39 Kiến trúc Hệ thống)
+
+actor "Quản trị viên (Admin)" as Admin
+boundary "<<view>>\n:UserRBACView" as UI
+control "<<controller>>\n:AuthController" as Ctrl
+participant "<<service>>\n:AuthServiceImpl" as Svc
+entity "nv : NhanVien" as NV
+entity "tk : TaiKhoan" as TK
+participant "<<DAM>>\n:AuthDAM" as DAM
+database ":Database\n(PostgreSQL 16)" as DB
+participant ":EmailService\n(SMTP 587)" as Email
+
+Admin -> UI : chonLuuNhanVienVaPhanQuyen(dto)
+activate UI
+UI -> Ctrl : POST /api/v1/admin/users-rbac (TaoTaiKhoanDTO)
+activate Ctrl
+Ctrl -> Svc : taoTaiKhoanVaNhanVien(dto)
+activate Svc
+
+Svc -> DAM : existsByEmailOrCCCD(dto.email, dto.cccd)
+activate DAM
+DAM -> DB : execute("SELECT 1 FROM nhan_vien WHERE email=? OR cccd=?")
+activate DB
+DB --> DAM : false (chưa tồn tại)
+deactivate DB
+DAM --> Svc : false
+deactivate DAM
+
+alt Dữ liệu hợp lệ (BR39: CCCD & Email duy nhất, BR02: Có ít nhất 1 vai trò)
+    Svc -> NV** : nv = NhanVien(maNV, hoTen, cccd, email, maPhongBan)
+    Svc -> Svc : hash = BCrypt.encode(matKhauTam)
+    Svc -> TK** : tk = TaiKhoan(tenDangNhap, hash, "CHO_KICH_HOAT", dsVaiTro)
+
+    Svc -> DAM : beginTransaction()
+    activate DAM
+    DAM -> DB : execute("BEGIN; INSERT INTO nhan_vien ...; INSERT INTO tai_khoan ...")
+    activate DB
+    loop Với mỗi maVaiTro trong dto.dsMaVaiTro
+        DAM -> DB : execute("INSERT INTO tai_khoan_vai_tro (ten_dang_nhap, ma_vai_tro) VALUES (?, ?)")
+    end
+    DAM -> DB : execute("INSERT INTO nhat_ky_kiem_toan (...) VALUES ('CREATE_ACCOUNT_RBAC', ...); COMMIT;")
+    DB --> DAM : commitOK
+    deactivate DB
+    DAM --> Svc : taiKhoanDTO
+    deactivate DAM
+
+    Svc -> Email : guiThongBao(nv.email, "Cấp tài khoản hệ thống", thongTinTaiKhoan)
+    activate Email
+    Email --> Svc : sent (250 OK)
+    deactivate Email
+
+    Svc --> Ctrl : TaiKhoanDTO
+    Ctrl --> UI : HTTP 201 Created (TaiKhoanDTO)
+    UI --> Admin : hienThiThongBao("Cấp tài khoản và gán vai trò RBAC thành công!")
+else Trùng Email / CCCD hoặc sai định dạng (409 Conflict)
+    Svc --> Ctrl : throw DuplicateResourceException("BR39: Email hoặc CCCD đã tồn tại")
+    Ctrl --> UI : HTTP 409 Conflict (ErrorResponse)
+    UI --> Admin : hienThiCanhBaoLoi("Email hoặc CCCD đã tồn tại trong hệ thống!")
+end
+deactivate Svc
+deactivate Ctrl
+deactivate UI
+@enduml
+
+@startuml real-seq-uc02-vattu
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+skinparam sequenceMessageAlign center
+
+title Sơ đồ Tương tác Thực tế (Real Design Sequence): UC02 - Quản lý Danh mục & Hồ sơ Vật tư, Thiết bị\n(Chủ trì: Nguyễn Trung Ngân - TV4 | Chuẩn Slide 39 Kiến trúc Hệ thống)
+
+actor "Quản lý kho" as QLK
+boundary "<<view>>\n:VatTuCatalogView" as UI
+control "<<controller>>\n:VatTuController" as Ctrl
+participant "<<service>>\n:VatTuServiceImpl" as Svc
+entity "dm : DanhMuc" as DM
+entity "vt : VatTu" as VT
+participant "<<DAM>>\n:VatTuDAM" as DAM
+database ":Database\n(PostgreSQL 16)" as DB
+
+== Nhánh 1: Cập nhật Cây Danh mục Phân cấp (BR10, BR11) ==
+QLK -> UI : luuNhomDanhMuc(danhMucDTO)
+activate UI
+UI -> Ctrl : PUT /api/v1/catalog/categories/{maDM} (DanhMucDTO)
+activate Ctrl
+Ctrl -> Svc : luuDanhMucVatTu(danhMucDTO)
+activate Svc
+
+Svc -> DAM : findAllCategories()
+activate DAM
+DAM -> DB : execute("SELECT ma_danh_muc, ma_danh_muc_cha FROM danh_muc")
+activate DB
+DB --> DAM : dsDanhMuc
+deactivate DB
+DAM --> Svc : dsDanhMuc
+deactivate DAM
+
+Svc -> Svc : kiemTraKhongLapVongDFS(maDM, maDanhMucCha, dsDanhMuc)
+
+alt Không tạo chu trình cây (BR11 hợp lệ)
+    Svc -> DM** : dm = DanhMuc(maDM, tenDM, maDanhMucCha)
+    Svc -> DAM : saveCategory(dm)
+    activate DAM
+    DAM -> DB : execute("INSERT INTO danh_muc ... ON CONFLICT (ma_danh_muc) DO UPDATE ...")
+    activate DB
+    DB --> DAM : saved
+    deactivate DB
+    DAM --> Svc : danhMucDTO
+    deactivate DAM
+    Svc --> Ctrl : DanhMucDTO
+    Ctrl --> UI : HTTP 200 OK (DanhMucDTO)
+    UI --> QLK : capNhatCayDanhMuc()
+else Phát hiện chu trình đệ quy (BR11 vi phạm)
+    Svc --> Ctrl : throw BusinessRuleException("BR11: Danh mục cha tạo vòng lặp vô hạn")
+    Ctrl --> UI : HTTP 400 Bad Request
+    UI --> QLK : hienThiCanhBao("Không thể chọn danh mục con làm cha!")
+end
+deactivate Svc
+deactivate Ctrl
+deactivate UI
+
+== Nhánh 2: Khai báo Hồ sơ Vật tư & Ngưỡng Tồn An Toàn (BR04, BR06) ==
+QLK -> UI : luuHoSoVatTu(vatTuRequestDTO)
+activate UI
+UI -> Ctrl : POST /api/v1/catalog/items (VatTuRequestDTO)
+activate Ctrl
+Ctrl -> Svc : taoHoacCapNhatVatTu(dto)
+activate Svc
+Svc -> DAM : existsByMaVT(dto.maVT)
+activate DAM
+DAM -> DB : execute("SELECT 1 FROM vat_tu WHERE ma_vt = ?")
+activate DB
+DB --> DAM : false
+deactivate DB
+DAM --> Svc : false
+deactivate DAM
+
+Svc -> VT** : vt = VatTu(maVT, tenVT, donViTinh, quyCach, nguongTonKho >= 0)
+Svc -> DAM : saveVatTuAndInitThreshold(vt)
+activate DAM
+DAM -> DB : execute("BEGIN; INSERT INTO vat_tu ...; INSERT INTO nhat_ky_kiem_toan ...; COMMIT;")
+activate DB
+DB --> DAM : committed
+deactivate DB
+DAM --> Svc : vatTuResponseDTO
+deactivate DAM
+
+Svc --> Ctrl : VatTuResponseDTO
+deactivate Svc
+Ctrl --> UI : HTTP 201 Created (VatTuResponseDTO)
+deactivate Ctrl
+UI --> QLK : thongBao("Lưu hồ sơ vật tư & ngưỡng tồn an toàn thành công!")
+deactivate UI
+@enduml
+
+@startuml real-seq-uc03-yeucau
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+skinparam sequenceMessageAlign center
+
+title Sơ đồ Tương tác Thực tế (Real Design Sequence): UC03 - Lập & Theo dõi Yêu cầu Cấp phát Vật tư\n(Chủ trì: Lý Công Hiếu - TV2 | Chuẩn Slide 39 Kiến trúc Hệ thống)
+
+actor "Đại diện Phòng ban" as DSPB
+boundary "<<view>>\n:YeuCauCapPhatView" as UI
+control "<<controller>>\n:YeuCauCapPhatController" as Ctrl
+participant "<<service>>\n:YeuCauCapPhatServiceImpl" as Svc
+entity "yc : YeuCauCapPhat" as YC
+entity "ct : ChiTietYeuCau" as CT
+participant "<<DAM>>\n:YeuCauCapPhatDAM" as DAM
+database ":Database\n(PostgreSQL 16)" as DB
+participant ":EmailService\n(SMTP 587)" as Email
+
+DSPB -> UI : nhanNutGuiYeuCau(yeuCauRequestDTO)
+activate UI
+UI -> Ctrl : POST /api/v1/allocations/requests (YeuCauRequestDTO)
+activate Ctrl
+Ctrl -> Svc : lapYeuCauCapPhat(dto)
+activate Svc
+
+Svc -> Svc : validateRule(BR33 mucDich != null, BR34 sl > 0, BR36 ngayNhan >= today)
+Svc -> DAM : checkDepartmentQuota(dto.maPhongBan)
+activate DAM
+DAM -> DB : execute("SELECT dinh_muc_ky FROM phong_ban WHERE ma_phong_ban = ?")
+activate DB
+DB --> DAM : dinhMucKyConLai
+deactivate DB
+DAM --> Svc : dinhMucKyConLai
+deactivate DAM
+
+opt Tổng số lượng đề nghị vượt định mức kỳ (BR35)
+    Svc -> Svc : ganCoCanhBaoVuotDinhMuc(true)
+end
+
+Svc -> YC** : yc = YeuCauCapPhat(maYC_TuSinh, maPhongBan, maNV, mucDich, "CHO_DUYET")
+
+loop Với mỗi dòng vật tư trong dto.dsChiTiet
+    Svc -> YC : themChiTiet(maVT, soLuongYeuCau)
+    activate YC
+    YC -> CT** : ct = ChiTietYeuCau(maVT, soLuongYeuCau, 0)
+    deactivate YC
+end
+
+Svc -> DAM : saveWithDetails(yc)
+activate DAM
+DAM -> DB : execute("BEGIN; INSERT INTO yeu_cau_cap_phat ...; INSERT INTO chi_tiet_yeu_cau ...; COMMIT;")
+activate DB
+DB --> DAM : committed
+deactivate DB
+DAM --> Svc : yeuCauResponseDTO
+deactivate DAM
+
+Svc -> Email : guiThongBao(emailQuanLyKho, "Phiếu yêu cầu cấp phát mới " + yc.maYeuCau, noiDung)
+activate Email
+Email --> Svc : sent (250 OK)
+deactivate Email
+
+Svc --> Ctrl : YeuCauResponseDTO (kèm cảnh báo định mức nếu có)
+deactivate Svc
+Ctrl --> UI : HTTP 201 Created (YeuCauResponseDTO)
+deactivate Ctrl
+UI --> DSPB : hienThiTrangThai("Đã gửi yêu cầu CHO_DUYET - Mã: " + yc.maYeuCau)
+deactivate UI
+@enduml
+
+@startuml real-seq-uc04-duyet
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam defaultFontName "Arial"
+skinparam sequenceMessageAlign center
+
+title Sơ đồ Tương tác Thực tế (Real Design Sequence): UC04 - Thẩm định & Phê duyệt Yêu cầu Cấp phát\n(Chủ trì: Phạm Duy Hiếu - TV3 | Chuẩn Slide 39 Kiến trúc Hệ thống)
+
+actor "Quản lý kho" as QLK
+boundary "<<view>>\n:PheDuyetYeuCauView" as UI
+control "<<controller>>\n:YeuCauCapPhatController" as Ctrl
+participant "<<service>>\n:YeuCauCapPhatServiceImpl" as Svc
+participant "<<service>>\n:TonKhoServiceImpl" as TKSvc
+entity "yc : YeuCauCapPhat" as YC
+participant "<<DAM>>\n:YeuCauCapPhatDAM" as YCDAM
+participant "<<DAM>>\n:TonKhoDAM" as TKDAM
+database ":Database\n(PostgreSQL 16)" as DB
+participant ":EmailService\n(SMTP 587)" as Email
+
+QLK -> UI : quyetDinhThamDinh(maYC, pheDuyetDTO)
+activate UI
+UI -> Ctrl : PUT /api/v1/allocations/requests/{maYC}/decision (PheDuyetDTO)
+activate Ctrl
+
+alt Quản lý kho chọn PHÊ DUYỆT (Toàn phần hoặc Một phần)
+    Ctrl -> Svc : pheDuyetYeuCau(maYC, pheDuyetDTO)
+    activate Svc
+    Svc -> YCDAM : findByIdWithDetails(maYC)
+    activate YCDAM
+    YCDAM -> DB : execute("SELECT * FROM yeu_cau_cap_phat JOIN chi_tiet_yeu_cau WHERE ma_yeu_cau=?")
+    activate DB
+    DB --> YCDAM : yc (trangThai = CHO_DUYET)
+    deactivate DB
+    YCDAM --> Svc : yc
+    deactivate YCDAM
+
+    loop Với mỗi dòng chi tiết duyệt trong pheDuyetDTO.dsMucDuyet
+        Svc -> Svc : kiemTraBR38(0 <= slDuyet <= ct.soLuongYeuCau)
+        Svc -> TKSvc : giuChoTonKho(pheDuyetDTO.maKhoXuat, ct.maVT, slDuyet)
+        activate TKSvc
+        TKSvc -> TKDAM : lockAndReserve(maKho, maVT, slDuyet)
+        activate TKDAM
+        TKDAM -> DB : execute("SELECT * FROM ton_kho WHERE ma_kho=? AND ma_vt=? FOR UPDATE")
+        activate DB
+        DB --> TKDAM : tk (soLuong - soLuongDaGiuCho >= slDuyet && !dangKhoaKiemKe)
+        deactivate DB
+        TKDAM -> DB : execute("UPDATE ton_kho SET so_luong_da_giu_cho = so_luong_da_giu_cho + ?")
+        activate DB
+        DB --> TKDAM : updated
+        deactivate DB
+        TKDAM --> TKSvc : true
+        deactivate TKDAM
+        TKSvc --> Svc : true
+        deactivate TKSvc
+    end
+
+    Svc -> YC : pheDuyet(maNVDuyet, ngayDuyet)
+    activate YC
+    deactivate YC
+    Svc -> YCDAM : updateApprovedRequest(yc)
+    activate YCDAM
+    YCDAM -> DB : execute("UPDATE yeu_cau_cap_phat SET trang_thai='DA_DUYET' ...; UPDATE chi_tiet_yeu_cau ...; INSERT INTO nhat_ky_kiem_toan ...; COMMIT;")
+    activate DB
+    DB --> YCDAM : committed
+    deactivate DB
+    YCDAM --> Svc : true
+    deactivate YCDAM
+
+    Svc -> Email : guiThongBao(emailPhongBan, "Yêu cầu " + maYC + " đã được DUYỆT", chiTietDuyet)
+    activate Email
+    Email --> Svc : sent
+    deactivate Email
+
+    Svc --> Ctrl : true
+    deactivate Svc
+    Ctrl --> UI : HTTP 200 OK ("Đã phê duyệt & chuyển lệnh xuất kho tới Thủ kho")
+    UI --> QLK : capNhatHangDoiChoDuyet()
+else Quản lý kho chọn TỪ CHỐI (BR37: Bắt buộc lý do từ chối)
+    Ctrl -> Svc : tuChoiYeuCau(maYC, maNVDuyet, lyDoTuChoi)
+    activate Svc
+    Svc -> YC : tuChoi(lyDoTuChoi)
+    activate YC
+    deactivate YC
+    Svc -> YCDAM : updateRejectedRequest(yc)
+    activate YCDAM
+    YCDAM -> DB : execute("UPDATE yeu_cau_cap_phat SET trang_thai='TU_CHOI', ly_do_tu_choi=? ...")
+    activate DB
+    DB --> YCDAM : committed
+    deactivate DB
+    YCDAM --> Svc : true
+    deactivate YCDAM
+    Svc -> Email : guiThongBao(emailPhongBan, "Yêu cầu " + maYC + " bị TỪ CHỐI", lyDoTuChoi)
+    activate Email
+    Email --> Svc : sent
+    deactivate Email
+    Svc --> Ctrl : true
+    deactivate Svc
+    Ctrl --> UI : HTTP 200 OK ("Đã từ chối yêu cầu")
+    UI --> QLK : thongBao("Đã gửi thông báo từ chối về phòng ban!")
+end
+deactivate Ctrl
+deactivate UI
+@enduml

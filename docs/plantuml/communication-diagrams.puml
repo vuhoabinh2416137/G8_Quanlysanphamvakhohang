@@ -1,0 +1,136 @@
+@startuml comm-uc01-binhvh
+!theme plain
+skinparam defaultFontName "Arial"
+title Sơ đồ Giao tiếp Mức Nghiệp vụ - UC01: Quản trị Người dùng & Phân quyền RBAC\n(Thành viên 1: Vũ Hòa Bình)
+
+agent "Admin\n:Quản trị viên" as Admin
+rectangle "nv : NhanVien" as NV
+rectangle "tk : TaiKhoan" as TK
+rectangle "rbac : MaTranRBAC" as RBAC
+rectangle "vt : VaiTro" as VT
+rectangle "audit : NhatKyAuditLog" as Audit
+
+Admin -right- NV : 1: traCuuHoSoNhanSu(maNV) >
+Admin -down- TK : 2: khoiTaoTaiKhoan(maNV, tenDangNhap) >
+Admin -right- RBAC : 3: ganVaiTro(tenDangNhap, dsMaVaiTro) >
+RBAC -down- VT : 3.1: *kiemTraVaiTroKhaDung(maVaiTro) >
+RBAC -left- TK : 3.2: lienKetVaiTro(dsMaVaiTro) >
+Admin -down- Audit : 4: ghiNhatKy("CAP_TAI_KHOAN", maNV) >
+@enduml
+
+@startuml comm-uc03-hieulc
+!theme plain
+skinparam defaultFontName "Arial"
+title Sơ đồ Giao tiếp Mức Nghiệp vụ - UC03: Lập & Theo dõi Yêu cầu Cấp phát Vật tư\n(Thành viên 2: Lý Công Hiếu)
+
+agent "DSPB\n:Đại diện Phòng ban" as DSPB
+rectangle "yc : YeuCauCapPhat" as YC
+rectangle "ct : ChiTietYeuCau" as CT
+rectangle "dm : DinhMucPhongBan" as DM
+rectangle "vt : VatTu" as VT
+rectangle "tb : ThongBaoChoQLK" as TB
+
+DSPB -down- YC : 1: khoiTaoYeuCau() >\n4: *themChiTiet(maVT, soLuong) >\n5: guiYeuCauDuyet() >
+DSPB -left- VT : 2: *traCuuThongTinVatTu(maVT) >
+DSPB -right- DM : 3: *kiemTraDinhMucKy(maPB, maVT, sl) >
+YC -right- CT : 4.1: *taoChiTiet(maVT, soLuong) >
+YC -down- TB : 5.1: phatThongBaoDuyet() >
+@enduml
+
+@startuml comm-uc04-hieupd
+!theme plain
+skinparam defaultFontName "Arial"
+title Sơ đồ Giao tiếp Mức Nghiệp vụ - UC04: Thẩm định & Phê duyệt Yêu cầu Cấp phát\n(Thành viên 3: Phạm Duy Hiếu)
+
+agent "QLK\n:Quản lý kho" as QLK
+rectangle "yc : YeuCauCapPhat" as YC
+rectangle "ct : ChiTietYeuCau" as CT
+rectangle "tk : TonKho" as TK
+rectangle "lx : LenhXuatKho" as LX
+rectangle "tb : HopThuThongBao" as TB
+
+QLK -right- YC : 1: layThongTinYeuCau(maYeuCau) >\n3: pheDuyet(dsSoLuongDuyet) >
+YC -down- CT : 1.1: layDanhSachChiTiet() >\n3.1: *capNhatSoLuongDuyet() >
+QLK -down- TK : 2: *kiemTraTonKhaDung(maKho, maVT) >
+YC -right- LX : 3.2: phatLenhXuatKho() >
+YC -up- TB : 3.3: guiEmailKetQuaDuyet() >
+@enduml
+
+@startuml comm-uc02-ngann
+!theme plain
+skinparam defaultFontName "Arial"
+title Sơ đồ Giao tiếp Mức Nghiệp vụ - UC02: Quản lý Danh mục & Hồ sơ Vật tư, Thiết bị\n(Thành viên 4: Nguyễn Trung Ngân)
+
+agent "QLK\n:Quản lý kho" as QLK
+rectangle "dm : DanhMuc" as DM
+rectangle "vt : VatTu" as VT
+rectangle "na : NguongAnToan" as NA
+rectangle "vtk : ViTriKho" as VTK
+rectangle "cm : ChiMucTimKiem" as CM
+
+QLK -up- DM : 1: traCuuDanhMucCha() >
+QLK -right- VT : 2: taoVatTuMoi() >
+QLK -down- NA : 3: thietLapNguongTon() >
+QLK -left- VTK : 4: ganViTriMacDinh() >
+QLK -right- CM : 5: capNhatChiMucTimKiem() >
+@enduml
+
+@startuml comm-uc05-ducanhht
+!theme plain
+skinparam defaultFontName "Arial"
+title Sơ đồ Giao tiếp Mức Nghiệp vụ - UC05: Quản lý Nhập kho & Điều chuyển Vật tư\n(Thành viên 5: Hoàng Trọng Đức Anh)
+
+agent "NV\n:Thủ kho" as NV
+rectangle "pnk : PhieuNhapKho" as PNK
+rectangle "mn : MucNhapKho" as MN
+rectangle "vtk : ViTriKho" as VTK
+rectangle "tk : TonKho" as TK
+rectangle "sk : TheKho" as SK
+
+NV -right- PNK : 1: khoiTaoPhieuNhap() >\n3: *themMucNhap() >\n4: chotHoanTatPhieuNhap() >
+NV -down- VTK : 2: *xacDinhViTriKe() >
+PNK -down- MN : 3.1: *taoMucNhap() >
+PNK -right- TK : 4.1: *congTonKho() >
+PNK -up- SK : 4.2: *ghiNhatKyTheKho() >
+@enduml
+
+@startuml comm-uc06-ducdd
+!theme plain
+skinparam defaultFontName "Arial"
+title Sơ đồ Giao tiếp Mức Nghiệp vụ - UC06: Quản lý Xuất kho & Bàn giao Cấp phát\n(Thành viên 6: Đỗ Duy Đức)
+
+agent "NV\n:Thủ kho" as NV
+agent "CB\n:Cán bộ PB" as CB
+rectangle "yc : YeuCauCapPhat" as YC
+rectangle "pxk : PhieuXuatKho" as PXK
+rectangle "mx : MucXuatKho" as MX
+rectangle "tk : TonKho" as TK
+rectangle "cbao : CanhBaoTonThap" as CBao
+
+NV -right- YC : 1: tiepNhanYeuCauDaDuyet() >
+NV -down- PXK : 2: khoiTaoPhieuXuat() >\n4: xacNhanGiaoNhanHoanTat() >
+PXK -right- TK : 2.1: *kiemTraDieuKienXuat() >\n4.1: *truTonKho() >
+PXK -down- MX : 2.2: *taoMucXuat() >
+NV -left- CB : 3: banGiaoHienVatThucTe() >\n< 3.1: kyNhanBienBan()
+TK -down- CBao : 4.1.1: [Tồn <= Min] kichHoatCanhBaoDo() >
+PXK -right- YC : 4.2: capNhatTrangThaiYeuCau() >
+@enduml
+
+@startuml comm-uc07-namhha
+!theme plain
+skinparam defaultFontName "Arial"
+title Sơ đồ Giao tiếp Mức Nghiệp vụ - UC07: Kiểm kê Kho hàng & Báo cáo Thống kê\n(Thành viên 7: Hồ Hà An Nam)
+
+agent "QLK\n:Quản lý kho" as QLK
+rectangle "pkk : PhienKiemKe" as PKK
+rectangle "mkk : MucKiemKe" as MKK
+rectangle "tk : TonKho" as TK
+rectangle "bb : BienBanGiaiTrinh" as BB
+rectangle "pdc : PhieuDieuChinh" as PDC
+
+QLK -right- PKK : 1: khoiTaoPhienKiemKe() >\n2: *ghiNhanKiemDem() >\n4: pheDuyetVaCanBangKho() >
+PKK -down- TK : 1.1: chupSnapshotVaKhoa() >\n4.2: *capNhatTonThucTe() >\n4.3: moKhoaGiaoDich() >
+PKK -up- MKK : 2.1: *taoMucKiemKe() >
+QLK -down- BB : 3: nhapGiaiTrinhChenhLech() >
+PKK -right- PDC : 4.1: *[lệch!=0] sinhPhieuDieuChinh() >
+@enduml

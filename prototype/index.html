@@ -1,0 +1,2836 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WMS Nội bộ G8 — Hệ thống Quản lý Vật tư &amp; Kho hàng Nội bộ Tổ chức</title>
+<style>
+:root {
+  --primary: #1E3A8A;
+  --primary-hover: #1E40AF;
+  --primary-soft: #DBEAFE;
+  --accent: #2563EB;
+  --bg-canvas: #F1F5F9;
+  --bg-surface: #FFFFFF;
+  --bg-sidebar: #0F172A;
+  --bg-sidebar-hover: #1E293B;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --success: #15803D;
+  --success-bg: #DCFCE7;
+  --success-border: #86EFAC;
+  --warning: #B45309;
+  --warning-bg: #FEF3C7;
+  --warning-border: #FCD34D;
+  --danger: #B91C1C;
+  --danger-bg: #FEE2E2;
+  --danger-border: #FCA5A5;
+  --info: #0369A1;
+  --info-bg: #E0F2FE;
+  --info-border: #7DD3FC;
+  --purple: #6D28D9;
+  --purple-bg: #EDE9FE;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.16);
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+code, .mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+/* TOPBAR */
+.topbar {
+  height: 60px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  box-shadow: var(--shadow-sm);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
+}
+.brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1E3A8A, #2563EB);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+.brand-title {
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.role-switcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #F8FAFC;
+  border: 1px solid var(--border-strong);
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+.role-switcher label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.role-switcher select {
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  outline: none;
+}
+
+.shortcut-pill {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--text-primary);
+}
+
+.bell-wrap {
+  position: relative;
+}
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.15s;
+}
+.icon-btn:hover { background: #F8FAFC; color: var(--primary); border-color: var(--primary-soft); }
+.bell-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+}
+.bell-popover {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  width: 360px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  display: none;
+  z-index: 60;
+  overflow: hidden;
+}
+.bell-popover.open { display: block; }
+.bell-popover-head {
+  padding: 12px 14px;
+  background: #F8FAFC;
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.bell-popover-list { max-height: 320px; overflow-y: auto; }
+.bell-item {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.bell-item:hover { background: #F8FAFC; }
+
+.user-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #F8FAFC;
+}
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.user-meta { line-height: 1.2; }
+.user-name { font-weight: 600; font-size: 12.5px; }
+.user-role { font-size: 11px; color: var(--text-muted); }
+
+/* LAYOUT */
+.app-shell {
+  display: flex;
+  flex: 1;
+  min-height: calc(100vh - 60px);
+}
+
+.sidebar {
+  width: 268px;
+  background: var(--bg-sidebar);
+  color: #CBD5E1;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.nav-section-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+  padding: 12px 10px 4px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #CBD5E1;
+  font-size: 13px;
+  font-weight: 500;
+  border-left: 3px solid transparent;
+  transition: all 0.15s;
+}
+.nav-item:hover:not(.locked) {
+  background: var(--bg-sidebar-hover);
+  color: #FFFFFF;
+}
+.nav-item.active {
+  background: #1E293B;
+  color: #FFFFFF;
+  border-left-color: #3B82F6;
+  font-weight: 600;
+}
+.nav-item.locked {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.nav-left span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #334155;
+  color: #E2E8F0;
+  flex-shrink: 0;
+}
+.nav-tag.warn { background: #DC2626; color: #fff; }
+.nav-tag.ro { background: #0F766E; color: #CCFBF1; }
+.nav-tag.lock { background: #1E293B; color: #64748B; }
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 12px 10px 4px;
+  border-top: 1px solid #1E293B;
+  font-size: 11px;
+  color: #64748B;
+}
+
+.main {
+  flex: 1;
+  padding: 22px 24px 36px;
+  overflow-x: auto;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.page-title {
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.page-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* CARDS & GRIDS */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 15px 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kpi-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+.kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.kpi-note { font-size: 12px; color: var(--text-secondary); }
+.kpi-card.danger { border-left: 4px solid #DC2626; background: #FFFBFB; }
+.kpi-card.danger .kpi-value { color: #B91C1C; }
+.kpi-card.warning { border-left: 4px solid #D97706; }
+.kpi-card.success { border-left: 4px solid #16A34A; }
+.kpi-card.primary { border-left: 4px solid #2563EB; }
+
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+.card-header {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #FAFBFD;
+}
+.card-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-body { padding: 16px 18px; }
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.grid-sidebar-split {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 18px;
+}
+@media (max-width: 1024px) {
+  .grid-2, .grid-sidebar-split { grid-template-columns: 1fr; }
+}
+
+/* TABLES */
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  background: #F8FAFC;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: #F8FAFC; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* BADGES */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.badge-success { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+.badge-warning { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+.badge-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+.badge-info { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
+.badge-purple { background: var(--purple-bg); color: var(--purple); border-color: #DDD6FE; }
+.badge-neutral { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+
+/* BUTTONS & FORMS */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-success { background: #15803D; color: #fff; }
+.btn-success:hover:not(:disabled) { background: #166534; }
+.btn-warning { background: #D97706; color: #fff; }
+.btn-warning:hover:not(:disabled) { background: #B45309; }
+.btn-danger { background: #DC2626; color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #B91C1C; }
+.btn-outline { background: #fff; border-color: var(--border-strong); color: var(--text-primary); }
+.btn-outline:hover:not(:disabled) { background: #F8FAFC; border-color: var(--primary); color: var(--primary); }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.form-group label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.req { color: #DC2626; }
+input[type="text"], input[type="number"], input[type="email"], input[type="date"], select, textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: #fff;
+  outline: none;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+input:read-only, select:disabled, textarea:read-only {
+  background: #F8FAFC;
+  color: var(--text-secondary);
+}
+
+/* TABS & FILTERS */
+.tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.tab-btn {
+  padding: 9px 15px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab-btn.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+}
+
+/* TREE */
+.cat-tree { list-style: none; }
+.cat-node {
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.cat-node:hover { background: #F1F5F9; }
+.cat-node.active { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.cat-child { padding-left: 24px; font-size: 12.5px; }
+
+/* ALERT BANNERS */
+.banner {
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid;
+  margin-bottom: 14px;
+  font-size: 13px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.banner-info { background: #EFF6FF; border-color: #BFDBFE; color: #1E40AF; }
+.banner-warning { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+.banner-danger { background: #FEF2F2; border-color: #FECACA; color: #991B1B; }
+.banner-success { background: #F0FDF4; border-color: #BBF7D0; color: #166534; }
+
+/* BARCODE BAR & PDA SIMULATOR */
+.pda-frame {
+  max-width: 390px;
+  margin: 0 auto;
+  background: #0F172A;
+  border-radius: 30px;
+  padding: 14px;
+  box-shadow: var(--shadow-lg);
+  border: 3px solid #334155;
+}
+.pda-screen {
+  background: #F8FAFC;
+  border-radius: 20px;
+  overflow: hidden;
+  min-height: 620px;
+  display: flex;
+  flex-direction: column;
+}
+.pda-statusbar {
+  background: #1E3A8A;
+  color: #fff;
+  padding: 8px 14px;
+  font-size: 11.5px;
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.pda-body { padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.pda-touch-btn { min-height: 44px; font-size: 13.5px; }
+.barcode-svg {
+  background: #fff;
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: 6px;
+  text-align: center;
+}
+
+/* CHART BAR */
+.bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 12.5px; }
+.bar-label { width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.bar-track { flex: 1; height: 14px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+.bar-fill { height: 100%; background: linear-gradient(90deg, #1E3A8A, #3B82F6); border-radius: 999px; }
+.bar-val { width: 65px; text-align: right; font-weight: 700; }
+
+/* MODAL & TOAST */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 80;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: #fff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.modal-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 15px;
+  background: #FAFBFD;
+}
+.modal-body { padding: 18px; overflow-y: auto; }
+.modal-foot {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  background: #FAFBFD;
+}
+
+.toast-stack {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 100;
+  max-width: 390px;
+}
+.toast {
+  background: #0F172A;
+  color: #fff;
+  padding: 11px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: var(--shadow-lg);
+  border-left: 4px solid #3B82F6;
+  animation: slideIn 0.2s ease-out;
+}
+.toast.success { border-left-color: #22C55E; }
+.toast.danger { border-left-color: #EF4444; background: #7F1D1D; }
+.toast.warning { border-left-color: #F59E0B; }
+@keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* PRINT SHEET */
+.print-sheet {
+  border: 1px solid #94A3B8;
+  padding: 20px;
+  background: #fff;
+  font-size: 12.5px;
+}
+.print-header { display: flex; justify-content: space-between; margin-bottom: 14px; border-bottom: 2px solid #0F172A; padding-bottom: 10px; }
+.sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 22px; text-align: center; }
+.sig-box { border: 1px dashed #CBD5E1; padding: 12px; border-radius: 6px; min-height: 74px; }
+
+@media print {
+  .topbar, .sidebar, .no-print, .toast-stack { display: none !important; }
+  .main { padding: 0 !important; }
+  .modal-backdrop.open { position: static; background: none; padding: 0; }
+  .modal { box-shadow: none; max-height: none; max-width: 100%; }
+  .modal-head, .modal-foot { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+        <line x1="12" y1="22.08" x2="12" y2="12"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-title">Quản lý Vật tư &amp; Kho hàng Nội bộ</div>
+      <div class="brand-sub">HUST IT3120 · Nhóm 8 · PostgreSQL 16 (24 bảng 3NF) · Không thương mại</div>
+    </div>
+  </div>
+
+  <div class="topbar-controls">
+    <div class="shortcut-pill" title="Phím tắt theo NFR10">
+      <span><kbd>Alt</kbd>+<kbd>1..9</kbd> Chuyển màn</span>
+      <span><kbd>F2</kbd> Mã vạch</span>
+      <span><kbd>Ctrl+K</kbd> Tìm nhanh</span>
+    </div>
+
+    <div class="role-switcher">
+      <label for="roleSelect">Vai trò RBAC:</label>
+      <select id="roleSelect" onchange="switchRole(this.value)">
+        <option value="ROLE_WAREHOUSE_MGR">Quản lý kho (Trần Thị Khánh Linh)</option>
+        <option value="ROLE_ADMIN">Admin (Vũ Hòa Bình)</option>
+        <option value="ROLE_DEPT_STAFF">Đại diện Phòng ban (Phạm Minh Tuấn)</option>
+        <option value="ROLE_WAREHOUSE_STAFF">Thủ kho / NV kho (Lê Hoàng Long)</option>
+      </select>
+    </div>
+
+    <div class="bell-wrap">
+      <button class="icon-btn" id="bellBtn" onclick="toggleBell()" title="Cảnh báo tồn thấp &amp; thông báo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+      </button>
+      <span class="bell-badge" id="bellCount">0</span>
+      <div class="bell-popover" id="bellPopover">
+        <div class="bell-popover-head">
+          <span>Thông báo &amp; Cảnh báo Tồn kho</span>
+          <button class="btn btn-sm btn-outline" onclick="toggleBell()">Đóng</button>
+        </div>
+        <div class="bell-popover-list" id="bellList"></div>
+      </div>
+    </div>
+
+    <div class="user-pill">
+      <div class="avatar" id="userAvatar">KL</div>
+      <div class="user-meta">
+        <div class="user-name" id="userName">Trần Thị Khánh Linh</div>
+        <div class="user-role" id="userRoleLabel">Quản lý kho · PB-HCTH</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebarNav"></aside>
+  <main class="main" id="mainView"></main>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="modalTitle">Chi tiết</span>
+      <button class="btn btn-sm btn-outline" onclick="closeModal()">Đóng (Esc)</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<script>
+// ============================================================================
+// MOCK IN-MEMORY STATE (Aligned with schema.sql + seed-data.sql + 24-table 3NF)
+// ============================================================================
+const ROLES = {
+  ROLE_ADMIN: {
+    code: 'ROLE_ADMIN', label: 'Quản trị viên (Admin)', maNv: 'NV001', hoTen: 'Vũ Hòa Bình',
+    avatar: 'HB', dept: 'PB-CNTT', username: 'admin',
+    access: { dashboard: 'rw', uc01: 'rw', uc02: 'ro', uc03: 'no', uc04: 'no', uc05: 'no', uc06: 'no', uc07: 'ro', pda: 'no' }
+  },
+  ROLE_WAREHOUSE_MGR: {
+    code: 'ROLE_WAREHOUSE_MGR', label: 'Quản lý kho', maNv: 'NV002', hoTen: 'Trần Thị Khánh Linh',
+    avatar: 'KL', dept: 'PB-HCTH', username: 'linh.warehouse',
+    access: { dashboard: 'rw', uc01: 'no', uc02: 'rw', uc03: 'no', uc04: 'rw', uc05: 'ro', uc06: 'ro', uc07: 'rw', pda: 'ro' }
+  },
+  ROLE_DEPT_STAFF: {
+    code: 'ROLE_DEPT_STAFF', label: 'Đại diện Phòng ban', maNv: 'NV004', hoTen: 'Phạm Minh Tuấn',
+    avatar: 'MT', dept: 'PB-CNTT', username: 'tuan.dept',
+    access: { dashboard: 'rw', uc01: 'no', uc02: 'ro', uc03: 'rw', uc04: 'no', uc05: 'no', uc06: 'sign', uc07: 'no', pda: 'no' }
+  },
+  ROLE_WAREHOUSE_STAFF: {
+    code: 'ROLE_WAREHOUSE_STAFF', label: 'Thủ kho / NV kho', maNv: 'NV003', hoTen: 'Lê Hoàng Long',
+    avatar: 'HL', dept: 'PB-HCTH', username: 'long.staff',
+    access: { dashboard: 'rw', uc01: 'no', uc02: 'ro', uc03: 'no', uc04: 'no', uc05: 'rw', uc06: 'rw', uc07: 'count', pda: 'rw' }
+  }
+};
+
+const NAV_ITEMS = [
+  { id: 'dashboard', section: 'TỔNG QUAN', title: 'Dashboard Tổng quan', keyHint: '1' },
+  { id: 'uc01', section: 'F1 · QUẢN TRỊ & BẢO MẬT', title: 'UC01: Người dùng & RBAC', keyHint: '2' },
+  { id: 'uc02', section: 'F2 · DANH MỤC & VẬT TƯ', title: 'UC02: Danh mục & Vật tư', keyHint: '3' },
+  { id: 'uc03', section: 'F3 · YÊU CẦU & PHÊ DUYỆT', title: 'UC03: Lập Yêu cầu Cấp phát', keyHint: '4' },
+  { id: 'uc04', section: 'F3 · YÊU CẦU & PHÊ DUYỆT', title: 'UC04: Thẩm định & Duyệt', keyHint: '5' },
+  { id: 'uc05', section: 'F4 · VẬN HÀNH KHO VẬN', title: 'UC05: Nhập kho & Điều chuyển', keyHint: '6' },
+  { id: 'uc06', section: 'F4 · VẬN HÀNH KHO VẬN', title: 'UC06: Xuất kho & Bàn giao', keyHint: '7' },
+  { id: 'uc07', section: 'F5 · KIỂM KÊ & BÁO CÁO', title: 'UC07: Kiểm kê & Báo cáo X-N-T', keyHint: '8' },
+  { id: 'pda', section: 'HIỆN TRƯỜNG (NFR10)', title: 'Chế độ PDA Quét mã vạch', keyHint: '9' }
+];
+
+const state = {
+  currentRole: 'ROLE_WAREHOUSE_MGR',
+  activeView: 'dashboard',
+  uc01Tab: 'users',
+  uc02Category: 'ALL',
+  uc02Search: '',
+  uc04SelectedId: 'YCCP-2026-002',
+  uc04SelectedKho: 'KHO-HN-01',
+  uc06SelectedId: null,
+  uc06SelectedKho: 'KHO-HN-01',
+  uc07Tab: 'audit',
+  uc07HideBook: false,
+  pdaMode: 'NHAP',
+  pdaKho: 'KHO-HN-01',
+  pdaLog: [],
+  auditDraftCounts: {},
+  auditDraftReasons: {},
+
+  phongBan: [
+    { ma: 'PB-HCTH', ten: 'Phòng Hành chính - Tổng hợp', dienThoai: '024-3869-1001', diaDiem: 'Tầng 2, Tòa nhà A1', dinhMucKy: 150, hanMucKy: { 'VT-DELL-OPT': 6, 'VT-CANON-2900': 3, 'VT-GIAY-A4': 40, 'VT-MUC-IN': 15, 'VT-LOGI-M331': 20 } },
+    { ma: 'PB-KHTC', ten: 'Phòng Kế hoạch - Tài chính', dienThoai: '024-3869-1002', diaDiem: 'Tầng 3, Tòa nhà A1', dinhMucKy: 100, hanMucKy: { 'VT-DELL-OPT': 4, 'VT-CANON-2900': 2, 'VT-GIAY-A4': 35, 'VT-MUC-IN': 10, 'VT-LOGI-M331': 12 } },
+    { ma: 'PB-CNTT', ten: 'Phòng Công nghệ Thông tin & Kỹ thuật', dienThoai: '024-3869-1003', diaDiem: 'Tầng 4, Tòa nhà B1', dinhMucKy: 250, hanMucKy: { 'VT-DELL-OPT': 8, 'VT-CANON-2900': 4, 'VT-GIAY-A4': 30, 'VT-MUC-IN': 12, 'VT-LOGI-M331': 25 } },
+    { ma: 'PB-QLKH', ten: 'Phòng Đào tạo & Quản lý Khoa học', dienThoai: '024-3869-1004', diaDiem: 'Tầng 2, Tòa nhà B1', dinhMucKy: 120, hanMucKy: { 'VT-DELL-OPT': 5, 'VT-CANON-2900': 2, 'VT-GIAY-A4': 50, 'VT-MUC-IN': 12, 'VT-LOGI-M331': 15 } }
+  ],
+
+  nhanVien: [
+    { maNv: 'NV001', hoTen: 'Vũ Hòa Bình', email: 'admin@organization.vn', sdt: '0911223344', cccd: '001090001122', chucVu: 'Quản trị viên hệ thống', maPb: 'PB-CNTT', username: 'admin', roles: ['ROLE_ADMIN'], trangThai: 'HOAT_DONG' },
+    { maNv: 'NV002', hoTen: 'Trần Thị Khánh Linh', email: 'linh.tt@organization.vn', sdt: '0988776655', cccd: '001195002233', chucVu: 'Quản lý kho', maPb: 'PB-HCTH', username: 'linh.warehouse', roles: ['ROLE_WAREHOUSE_MGR'], trangThai: 'HOAT_DONG' },
+    { maNv: 'NV003', hoTen: 'Lê Hoàng Long', email: 'long.lh@organization.vn', sdt: '0977665544', cccd: '001098003344', chucVu: 'Thủ kho / NV kho', maPb: 'PB-HCTH', username: 'long.staff', roles: ['ROLE_WAREHOUSE_STAFF'], trangThai: 'HOAT_DONG' },
+    { maNv: 'NV004', hoTen: 'Phạm Minh Tuấn', email: 'tuan.pm@organization.vn', sdt: '0966554433', cccd: '001094004455', chucVu: 'Đại diện Phòng ban CNTT', maPb: 'PB-CNTT', username: 'tuan.dept', roles: ['ROLE_DEPT_STAFF'], trangThai: 'HOAT_DONG' },
+    { maNv: 'NV005', hoTen: 'Hoàng Thu Trang', email: 'trang.ht@organization.vn', sdt: '0944332211', cccd: '001196005566', chucVu: 'Cán bộ Phòng ĐT&QLKH', maPb: 'PB-QLKH', username: 'trang.ht', roles: ['ROLE_DEPT_STAFF'], trangThai: 'CHO_KICH_HOAT' }
+  ],
+
+  danhMuc: [
+    { ma: 'DM-TBTH', ten: 'Thiết bị tin học & Văn phòng', moTa: 'Máy tính để bàn, máy in, máy quét, thiết bị mạng', cha: null },
+    { ma: 'DM-PHUKIEN', ten: 'Phụ kiện máy tính', moTa: 'Bàn phím, chuột quang, tai nghe chuyên dụng', cha: 'DM-TBTH' },
+    { ma: 'DM-VTTH', ten: 'Vật tư tiêu hao', moTa: 'Mực in, cáp kết nối, linh kiện phụ trợ', cha: null },
+    { ma: 'DM-GIAY', ten: 'Giấy in & Văn phòng phẩm', moTa: 'Giấy A4, sổ sách, bút ký, kẹp tài liệu', cha: 'DM-VTTH' }
+  ],
+
+  vatTu: [
+    { ma: 'VT-DELL-OPT', ten: 'Máy tính để bàn Dell OptiPlex', dvt: 'Bộ', quyCach: 'Core i5, 16GB RAM, 512GB SSD kèm màn hình 24 inch', min: 5, max: 40, danhMuc: 'DM-TBTH', viTri: 'VT-HN-A1-1', trangThai: 'DANG_SU_DUNG' },
+    { ma: 'VT-CANON-2900', ten: 'Máy in Laser Canon LBP 2900', dvt: 'Chiếc', quyCach: 'Khổ A4, độ phân giải 2400x600 dpi, kết nối USB', min: 3, max: 20, danhMuc: 'DM-TBTH', viTri: 'VT-HN-A1-1', trangThai: 'DANG_SU_DUNG' },
+    { ma: 'VT-GIAY-A4', ten: 'Giấy in văn phòng Double A A4', dvt: 'Ram', quyCach: 'Định lượng 70gsm, 500 tờ/ram', min: 20, max: 150, danhMuc: 'DM-GIAY', viTri: 'VT-HN-B2-1', trangThai: 'DANG_SU_DUNG' },
+    { ma: 'VT-MUC-IN', ten: 'Hộp mực in Laser Cartridge', dvt: 'Hộp', quyCach: 'Tương thích Canon 2900 / HP 1020, dung lượng 2000 trang', min: 10, max: 60, danhMuc: 'DM-VTTH', viTri: 'VT-HN-B2-1', trangThai: 'DANG_SU_DUNG' },
+    { ma: 'VT-LOGI-M331', ten: 'Chuột quang không dây Logitech M331', dvt: 'Chiếc', quyCach: 'Kết nối Silent Wireless 2.4GHz, pin AA', min: 15, max: 80, danhMuc: 'DM-PHUKIEN', viTri: 'VT-HN-A1-2', trangThai: 'DANG_SU_DUNG' }
+  ],
+
+  kho: [
+    { ma: 'KHO-HN-01', ten: 'Kho Vật tư Tổng', diaChi: 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội', quanLy: 'NV002', dangKhoaKiemKe: false },
+    { ma: 'KHO-HN-02', ten: 'Kho Thiết bị Dự phòng', diaChi: 'Số 18 Hoàng Quốc Việt, Cầu Giấy, Hà Nội', quanLy: 'NV002', dangKhoaKiemKe: false }
+  ],
+
+  viTri: [
+    { ma: 'VT-HN-A1-1', kho: 'KHO-HN-01', moTa: 'Khu A - Thiết bị CNTT - Kệ 01 - Tầng 1' },
+    { ma: 'VT-HN-A1-2', kho: 'KHO-HN-01', moTa: 'Khu A - Thiết bị CNTT - Kệ 01 - Tầng 2' },
+    { ma: 'VT-HN-B2-1', kho: 'KHO-HN-01', moTa: 'Khu B - Văn phòng phẩm - Kệ 02 - Tầng 1' },
+    { ma: 'VT-HN2-A1-1', kho: 'KHO-HN-02', moTa: 'Khu A - Dự phòng CNTT - Kệ 01 - Tầng 1' }
+  ],
+
+  // Tồn kho ban đầu khớp 1-1 với sql/seed-data.sql (gồm soLuong thực tế & giuCho = so_luong_da_giu_cho)
+  // Lưu ý: VT-MUC-IN tại KHO-HN-01 có tồn = 8 <= ngưỡng 10 để kích hoạt cảnh báo CB-2026-001
+  tonKho: {
+    'KHO-HN-01': {
+      'VT-DELL-OPT': { soLuong: 25, giuCho: 0 },
+      'VT-CANON-2900': { soLuong: 12, giuCho: 2 },
+      'VT-GIAY-A4': { soLuong: 85, giuCho: 10 },
+      'VT-MUC-IN': { soLuong: 8, giuCho: 0 },
+      'VT-LOGI-M331': { soLuong: 50, giuCho: 0 }
+    },
+    'KHO-HN-02': {
+      'VT-DELL-OPT': { soLuong: 10, giuCho: 0 },
+      'VT-LOGI-M331': { soLuong: 20, giuCho: 0 }
+    }
+  },
+
+  // Tồn đầu kỳ khớp công thức BR41 X-N-T (TonCuoi = TonDau + Nhap - Xuat) với 6 bút toán the_kho trong seed-data.sql
+  tonDauKy: {
+    'VT-DELL-OPT': 10, 'VT-CANON-2900': 12, 'VT-GIAY-A4': 85, 'VT-MUC-IN': 8, 'VT-LOGI-M331': 20
+  },
+
+  yeuCau: [
+    {
+      ma: 'YCCP-2026-001', maPb: 'PB-CNTT', nguoiYc: 'NV004', nguoiDuyet: 'NV002',
+      ngayYc: '2026-09-10 08:30', ngayCan: '2026-09-16', mucDich: 'Trang bị phòng thực hành tin học mới năm học 2026-2027',
+      trangThai: 'HOAN_THANH', duyetMotPhan: false, maKhoXuat: 'KHO-HN-01', lyDoTuChoi: '', ghiChu: 'Đã xuất kho và bàn giao đủ',
+      items: [
+        { maSp: 'VT-DELL-OPT', slYc: 5, slDuyet: 5 },
+        { maSp: 'VT-LOGI-M331', slYc: 5, slDuyet: 5 }
+      ]
+    },
+    {
+      ma: 'YCCP-2026-002', maPb: 'PB-QLKH', nguoiYc: 'NV005', nguoiDuyet: null,
+      ngayYc: '2026-09-14 09:15', ngayCan: '2026-09-18', mucDich: 'Bổ sung máy in và giấy in phục vụ công tác khảo thí học kỳ I',
+      trangThai: 'CHO_DUYET', duyetMotPhan: false, maKhoXuat: null, lyDoTuChoi: '', ghiChu: 'Chờ Quản lý kho thẩm định định mức',
+      items: [
+        { maSp: 'VT-CANON-2900', slYc: 2, slDuyet: 0 },
+        { maSp: 'VT-GIAY-A4', slYc: 10, slDuyet: 0 }
+      ]
+    }
+  ],
+
+  phieuNhap: [
+    {
+      ma: 'PNK-2026-101', khoNhan: 'KHO-HN-01', khoNguon: null, nguoiNhap: 'NV003',
+      lyDo: 'PHAN_BO_CAP_TREN', donViGiao: 'PB-HCTH', ngayNhap: '2026-09-05 10:00',
+      ghiChu: 'Tiếp nhận bàn giao phân bổ vật tư đợt 1 năm 2026 từ Ban Quản lý', trangThai: 'DA_XAC_NHAN',
+      items: [
+        { maSp: 'VT-DELL-OPT', sl: 30, viTri: 'VT-HN-A1-1' },
+        { maSp: 'VT-LOGI-M331', sl: 55, viTri: 'VT-HN-A1-2' }
+      ]
+    },
+    {
+      ma: 'PNK-2026-102', khoNhan: 'KHO-HN-02', khoNguon: 'KHO-HN-01', nguoiNhap: 'NV003',
+      lyDo: 'CHUYEN_KHO_DEN', donViGiao: 'KHO-HN-01', ngayNhap: '2026-09-11 15:30',
+      ghiChu: 'Tiếp nhận điều chuyển dự phòng từ Kho Tổng KHO-HN-01', trangThai: 'DA_XAC_NHAN',
+      items: [
+        { maSp: 'VT-DELL-OPT', sl: 5, viTri: 'VT-HN2-A1-1' }
+      ]
+    }
+  ],
+
+  phieuXuat: [
+    {
+      ma: 'PXK-2026-301', khoXuat: 'KHO-HN-01', nguoiXuat: 'NV003', maYeuCau: 'YCCP-2026-001',
+      maPbNhan: 'PB-CNTT', maKhoNhan: null, nguoiNhan: 'Phạm Minh Tuấn', lyDo: 'CAP_PHAT_PHONG_BAN',
+      ngayXuat: '2026-09-10 16:00', trangThai: 'DA_XAC_NHAN',
+      bienBan: { ma: 'BBBG-2026-301', benGiao: 'Lê Hoàng Long', benNhan: 'Phạm Minh Tuấn', thoiGian: '2026-09-10 16:30' },
+      items: [
+        { maSp: 'VT-DELL-OPT', slDuyet: 5, slXuat: 5 },
+        { maSp: 'VT-LOGI-M331', slDuyet: 5, slXuat: 5 }
+      ]
+    },
+    {
+      ma: 'PXK-2026-302', khoXuat: 'KHO-HN-01', nguoiXuat: 'NV003', maYeuCau: null,
+      maPbNhan: null, maKhoNhan: 'KHO-HN-02', nguoiNhan: 'Kho Thiết bị Dự phòng', lyDo: 'CHUYEN_KHO_DI',
+      ngayXuat: '2026-09-11 14:00', trangThai: 'DA_XAC_NHAN',
+      bienBan: null,
+      items: [
+        { maSp: 'VT-DELL-OPT', slDuyet: 5, slXuat: 5 }
+      ]
+    }
+  ],
+
+  theKho: [
+    { thoiGian: '2026-09-11 15:30', maPhieu: 'PNK-2026-102', loai: 'NHAP_KHO', kho: 'KHO-HN-02', maSp: 'VT-DELL-OPT', thayDoi: +5, tonSau: 10, ghiChu: 'Điều chuyển từ KHO-HN-01' },
+    { thoiGian: '2026-09-11 14:00', maPhieu: 'PXK-2026-302', loai: 'XUAT_KHO', kho: 'KHO-HN-01', maSp: 'VT-DELL-OPT', thayDoi: -5, tonSau: 25, ghiChu: 'Điều chuyển sang KHO-HN-02' },
+    { thoiGian: '2026-09-10 16:00', maPhieu: 'PXK-2026-301', loai: 'XUAT_KHO', kho: 'KHO-HN-01', maSp: 'VT-LOGI-M331', thayDoi: -5, tonSau: 50, ghiChu: 'Cấp phát PB-CNTT (YCCP-2026-001)' },
+    { thoiGian: '2026-09-10 16:00', maPhieu: 'PXK-2026-301', loai: 'XUAT_KHO', kho: 'KHO-HN-01', maSp: 'VT-DELL-OPT', thayDoi: -5, tonSau: 30, ghiChu: 'Cấp phát PB-CNTT (YCCP-2026-001)' },
+    { thoiGian: '2026-09-05 10:00', maPhieu: 'PNK-2026-101', loai: 'NHAP_KHO', kho: 'KHO-HN-01', maSp: 'VT-LOGI-M331', thayDoi: +55, tonSau: 55, ghiChu: 'Phân bổ cấp trên' },
+    { thoiGian: '2026-09-05 10:00', maPhieu: 'PNK-2026-101', loai: 'NHAP_KHO', kho: 'KHO-HN-01', maSp: 'VT-DELL-OPT', thayDoi: +30, tonSau: 35, ghiChu: 'Phân bổ cấp trên' }
+  ],
+
+  phienKiemKe: [
+    {
+      ma: 'PKK-2026-001', maKho: 'KHO-HN-02', nguoiChuTri: 'NV002', ngayBatDau: '2026-09-12 08:00',
+      ngayKetThuc: '2026-09-12 17:15', trangThai: 'DA_PHE_DUYET', ghiChu: 'Kiểm kê định kỳ quý III/2026 toàn bộ Kho Thiết bị Dự phòng — Đã hoàn tất đối soát',
+      items: [
+        { maSp: 'VT-DELL-OPT', soSach: 10, thucTe: 10, chenhLech: 0, lyDo: 'Khớp đúng số lượng thực tế tại kệ VT-HN2-A1-1' },
+        { maSp: 'VT-LOGI-M331', soSach: 21, thucTe: 20, chenhLech: -1, lyDo: 'Hư hỏng 01 chuột trong quá trình lưu trữ, đã lập biên bản điều chỉnh giảm' }
+      ]
+    }
+  ],
+
+  auditLog: [
+    { time: '2026-09-12 17:15:00', actor: 'linh.warehouse (NV002)', uc: 'UC07', action: 'APPROVE_STOCK_AUDIT', detail: 'Phê duyệt kết quả kiểm kê KHO-HN-02 và sinh chứng từ cân bằng tồn.' },
+    { time: '2026-09-10 14:00:00', actor: 'linh.warehouse (NV002)', uc: 'UC04', action: 'APPROVE_ALLOCATION', detail: 'Phê duyệt toàn phần 5 Dell OptiPlex và 5 chuột Logitech cho PB-CNTT.' },
+    { time: '2026-09-01 09:00:00', actor: 'admin (NV001)', uc: 'UC01', action: 'CREATE_ACCOUNT_RBAC', detail: 'Cấp tài khoản mới cho NV003 và gán vai trò ROLE_WAREHOUSE_STAFF.' }
+  ]
+};
+
+// ============================================================================
+// HELPERS & SELECTORS
+// ============================================================================
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+
+function nowStr() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getMat(ma) { return state.vatTu.find(v => v.ma === ma) || { ma, ten: ma, dvt: 'ĐV', min: 0, max: 0, viTri: '-', trangThai: 'DANG_SU_DUNG' }; }
+function getDept(ma) { return state.phongBan.find(p => p.ma === ma) || { ma, ten: ma, dinhMucKy: 0, hanMucKy: {} }; }
+function getKho(ma) { return state.kho.find(k => k.ma === ma) || { ma, ten: ma, dangKhoaKiemKe: false }; }
+function getNv(ma) { return state.nhanVien.find(n => n.maNv === ma) || { maNv: ma, hoTen: ma }; }
+
+function getStockRec(maKho, maSp) {
+  return state.tonKho[maKho]?.[maSp] || null;
+}
+
+function ensureStockRec(maKho, maSp) {
+  if (!state.tonKho[maKho]) state.tonKho[maKho] = {};
+  if (!state.tonKho[maKho][maSp]) state.tonKho[maKho][maSp] = { soLuong: 0, giuCho: 0 };
+  return state.tonKho[maKho][maSp];
+}
+
+function getOnHand(maKho, maSp) {
+  return getStockRec(maKho, maSp)?.soLuong ?? 0;
+}
+
+function getReserved(maKho, maSp) {
+  return getStockRec(maKho, maSp)?.giuCho ?? 0;
+}
+
+function getAvailable(maKho, maSp) {
+  return Math.max(0, getOnHand(maKho, maSp) - getReserved(maKho, maSp));
+}
+
+function totalStock(maSp) {
+  return state.kho.reduce((sum, k) => sum + getOnHand(k.ma, maSp), 0);
+}
+
+function getLowStockAlerts() {
+  const alerts = [];
+  state.kho.forEach(k => {
+    state.vatTu.forEach(vt => {
+      const rec = getStockRec(k.ma, vt.ma);
+      if (!rec) return;
+      if (rec.soLuong <= vt.min) {
+        alerts.push({ maKho: k.ma, tenKho: k.ten, maSp: vt.ma, tenSp: vt.ten, dvt: vt.dvt, soLuong: rec.soLuong, nguong: vt.min, mucDo: rec.soLuong === 0 ? 'HET_HANG' : 'TON_THAP' });
+      }
+    });
+  });
+  return alerts;
+}
+
+function getDeptUsedInPeriod(maPb, maSp) {
+  return state.yeuCau
+    .filter(y => y.maPb === maPb && ['CHO_DUYET', 'DA_DUYET', 'DANG_XUAT_KHO', 'HOAN_THANH'].includes(y.trangThai))
+    .reduce((acc, y) => {
+      const item = y.items.find(i => i.maSp === maSp);
+      if (!item) return acc;
+      return acc + (y.trangThai === 'CHO_DUYET' ? item.slYc : item.slDuyet);
+    }, 0);
+}
+
+function getDeptTotalUnitsUsed(maPb) {
+  return state.yeuCau
+    .filter(y => y.maPb === maPb && ['CHO_DUYET', 'DA_DUYET', 'DANG_XUAT_KHO', 'HOAN_THANH'].includes(y.trangThai))
+    .reduce((acc, y) => acc + y.items.reduce((s, i) => s + (y.trangThai === 'CHO_DUYET' ? i.slYc : i.slDuyet), 0), 0);
+}
+
+function logAudit(uc, action, detail) {
+  const r = ROLES[state.currentRole];
+  state.auditLog.unshift({
+    time: nowStr() + ':00',
+    actor: `${r.username} (${r.maNv})`,
+    uc, action, detail
+  });
+}
+
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = msg;
+  document.getElementById('toastStack').appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+function statusBadge(st) {
+  const map = {
+    MOI_TAO: ['badge-neutral', 'Mới tạo'],
+    CHO_DUYET: ['badge-warning', 'Chờ duyệt'],
+    DA_DUYET: ['badge-success', 'Đã duyệt'],
+    TU_CHOI: ['badge-danger', 'Từ chối'],
+    DANG_XUAT_KHO: ['badge-info', 'Đang xuất kho'],
+    HOAN_THANH: ['badge-purple', 'Hoàn thành'],
+    DA_HUY: ['badge-neutral', 'Đã hủy'],
+    DA_XAC_NHAN: ['badge-success', 'Đã xác nhận'],
+    DANG_SU_DUNG: ['badge-success', 'Đang sử dụng'],
+    TAM_NGUNG: ['badge-warning', 'Tạm ngừng'],
+    NGUNG_SU_DUNG: ['badge-neutral', 'Ngừng sử dụng'],
+    HOAT_DONG: ['badge-success', 'Hoạt động'],
+    TAM_KHOA: ['badge-danger', 'Tạm khóa'],
+    CHO_KICH_HOAT: ['badge-warning', 'Chờ kích hoạt'],
+    DANG_KIEM_DEM: ['badge-warning', 'Đang kiểm đếm (Khóa kho)'],
+    CHO_GIAI_TRINH: ['badge-warning', 'Chờ giải trình'],
+    DA_PHE_DUYET: ['badge-success', 'Đã phê duyệt cân bằng'],
+    NHAP_KHO: ['badge-success', 'Nhập kho'],
+    XUAT_KHO: ['badge-warning', 'Xuất kho'],
+    DIEU_CHINH_KIEM_KE: ['badge-info', 'Điều chỉnh kiểm kê'],
+    TON_THAP: ['badge-danger', 'Dưới định mức'],
+    HET_HANG: ['badge-danger', 'Hết hàng']
+  };
+  const [cls, txt] = map[st] || ['badge-neutral', st];
+  return `<span class="badge ${cls}">${esc(txt)}</span>`;
+}
+
+function reqStatusBadge(req) {
+  const base = statusBadge(req.trangThai);
+  if (req.duyetMotPhan && (req.trangThai === 'DA_DUYET' || req.trangThai === 'HOAN_THANH')) {
+    return `${base} <span class="badge badge-info">Duyệt một phần</span>`;
+  }
+  return base;
+}
+
+function hasAccess(viewId) {
+  return ROLES[state.currentRole].access[viewId] !== 'no';
+}
+function accessMode(viewId) {
+  return ROLES[state.currentRole].access[viewId];
+}
+
+// ============================================================================
+// NAVIGATION & RBAC SHELL
+// ============================================================================
+function switchRole(roleCode) {
+  state.currentRole = roleCode;
+  if (!hasAccess(state.activeView)) {
+    state.activeView = 'dashboard';
+  }
+  toast(`Đã chuyển sang vai trò: <b>${esc(ROLES[roleCode].label)}</b> (${esc(ROLES[roleCode].hoTen)})`, 'info');
+  renderApp();
+}
+
+function navigate(viewId) {
+  if (!hasAccess(viewId)) {
+    toast(`Vai trò <b>${esc(ROLES[state.currentRole].label)}</b> không có quyền truy cập màn hình này theo ma trận RBAC (BR02)!`, 'danger');
+    return;
+  }
+  state.activeView = viewId;
+  renderApp();
+}
+
+function toggleBell() {
+  document.getElementById('bellPopover').classList.toggle('open');
+}
+
+function renderTopbar() {
+  const role = ROLES[state.currentRole];
+  document.getElementById('roleSelect').value = state.currentRole;
+  document.getElementById('userAvatar').textContent = role.avatar;
+  document.getElementById('userName').textContent = role.hoTen;
+  document.getElementById('userRoleLabel').textContent = `${role.label} · ${role.dept}`;
+
+  const alerts = getLowStockAlerts();
+  const pending = state.yeuCau.filter(y => y.trangThai === 'CHO_DUYET');
+  document.getElementById('bellCount').textContent = alerts.length;
+
+  let bellHtml = '';
+  alerts.forEach(a => {
+    bellHtml += `<div class="bell-item" onclick="toggleBell(); navigate('${hasAccess('uc05') ? 'uc05' : 'dashboard'}')">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="color:#B91C1C">[${esc(a.mucDo)}] ${esc(a.maSp)}</strong>
+        <span class="badge badge-danger">${a.soLuong}/${a.nguong} ${esc(a.dvt)}</span>
+      </div>
+      <div style="color:#475569;margin-top:2px">${esc(a.tenSp)} tại <b>${esc(a.tenKho)}</b></div>
+    </div>`;
+  });
+  pending.forEach(p => {
+    bellHtml += `<div class="bell-item" onclick="toggleBell(); if(hasAccess('uc04')){state.uc04SelectedId='${esc(p.ma)}';navigate('uc04');}else{navigate('dashboard');}">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="color:#B45309">[CHO_DUYET] ${esc(p.ma)}</strong>
+        <span class="badge badge-warning">${esc(p.maPb)}</span>
+      </div>
+      <div style="color:#475569;margin-top:2px">${esc(p.mucDich)}</div>
+    </div>`;
+  });
+  if (!bellHtml) bellHtml = `<div class="bell-item">Không có cảnh báo tồn kho hay yêu cầu tồn đọng.</div>`;
+  document.getElementById('bellList').innerHTML = bellHtml;
+}
+
+function renderSidebar() {
+  const alertsCount = getLowStockAlerts().length;
+  const pendingCount = state.yeuCau.filter(y => y.trangThai === 'CHO_DUYET').length;
+  const readyOutCount = state.yeuCau.filter(y => y.trangThai === 'DA_DUYET' || y.trangThai === 'DANG_XUAT_KHO').length;
+
+  let html = '';
+  let lastSec = '';
+  NAV_ITEMS.forEach(item => {
+    if (item.section !== lastSec) {
+      html += `<div class="nav-section-title">${esc(item.section)}</div>`;
+      lastSec = item.section;
+    }
+    const mode = accessMode(item.id);
+    const active = state.activeView === item.id ? 'active' : '';
+    const locked = mode === 'no' ? 'locked' : '';
+    let tag = `<span class="nav-tag">Alt+${item.keyHint}</span>`;
+    if (mode === 'no') tag = `<span class="nav-tag lock">Khóa</span>`;
+    else if (mode === 'ro') tag = `<span class="nav-tag ro">Xem</span>`;
+    else if (mode === 'sign') tag = `<span class="nav-tag ro">Ký nhận</span>`;
+    else if (mode === 'count') tag = `<span class="nav-tag ro">Đếm</span>`;
+    else if (item.id === 'uc04' && pendingCount > 0) tag = `<span class="nav-tag warn">${pendingCount}</span>`;
+    else if (item.id === 'uc06' && readyOutCount > 0) tag = `<span class="nav-tag warn">${readyOutCount}</span>`;
+    else if (item.id === 'dashboard' && alertsCount > 0) tag = `<span class="nav-tag warn">${alertsCount}</span>`;
+
+    html += `<div class="nav-item ${active} ${locked}" onclick="navigate('${item.id}')" title="${mode === 'no' ? 'Không thuộc phạm vi vai trò hiện tại' : item.title}">
+      <div class="nav-left"><span>${esc(item.title)}</span></div>
+      ${tag}
+    </div>`;
+  });
+
+  const lockedWh = state.kho.filter(k => k.dangKhoaKiemKe);
+  html += `<div class="sidebar-footer">
+    <div><strong>Trạng thái Kho:</strong> ${lockedWh.length ? `<span style="color:#FCA5A5">Đang khóa ${lockedWh.map(k=>k.ma).join(', ')}</span>` : '<span style="color:#86EFAC">Sẵn sàng giao dịch</span>'}</div>
+    <div style="margin-top:4px">Cơ sở dữ liệu: PostgreSQL 16 (24 bảng)</div>
+  </div>`;
+  document.getElementById('sidebarNav').innerHTML = html;
+}
+
+// ============================================================================
+// VIEW 0: DASHBOARD TỔNG QUAN
+// ============================================================================
+function renderDashboard() {
+  const alerts = getLowStockAlerts();
+  const pending = state.yeuCau.filter(y => y.trangThai === 'CHO_DUYET');
+  const readyOut = state.yeuCau.filter(y => y.trangThai === 'DA_DUYET' || y.trangThai === 'DANG_XUAT_KHO');
+  const sumStock = state.vatTu.reduce((s, v) => s + totalStock(v.ma), 0);
+  const lockedWh = state.kho.filter(k => k.dangKhoaKiemKe).length;
+
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Dashboard Tổng quan Kho &amp; Vật tư Nội bộ</h1>
+        <p class="page-subtitle">Giám sát tồn kho thời gian thực, hàng đợi phê duyệt cấp phát và cảnh báo ngưỡng an toàn (Không có giao dịch thương mại)</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${hasAccess('uc03') ? `<button class="btn btn-primary" onclick="navigate('uc03')">+ Lập Yêu cầu Cấp phát</button>` : ''}
+        ${hasAccess('uc04') ? `<button class="btn btn-warning" onclick="navigate('uc04')">Thẩm định (${pending.length})</button>` : ''}
+        ${hasAccess('uc05') ? `<button class="btn btn-primary" onclick="navigate('uc05')">+ Nhập kho</button>` : ''}
+        ${hasAccess('uc06') ? `<button class="btn btn-success" onclick="navigate('uc06')">Xuất cấp phát (${readyOut.length})</button>` : ''}
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card primary">
+        <div class="kpi-label">Loại Vật tư Đang Lưu hành</div>
+        <div class="kpi-value">${state.vatTu.filter(v => v.trangThai === 'DANG_SU_DUNG').length}</div>
+        <div class="kpi-note">${state.danhMuc.length} nhóm danh mục phân cấp</div>
+      </div>
+      <div class="kpi-card success">
+        <div class="kpi-label">Tổng Tồn kho Thực tế</div>
+        <div class="kpi-value">${sumStock.toLocaleString('vi-VN')}</div>
+        <div class="kpi-note">Trên ${state.kho.length} cơ sở kho nội bộ</div>
+      </div>
+      <div class="kpi-card danger">
+        <div class="kpi-label">Cảnh báo Tồn thấp (Đỏ)</div>
+        <div class="kpi-value">${alerts.length}</div>
+        <div class="kpi-note">Dưới ngưỡng an toàn tối thiểu (BR06)</div>
+      </div>
+      <div class="kpi-card warning">
+        <div class="kpi-label">Yêu cầu Chờ Duyệt</div>
+        <div class="kpi-value">${pending.length}</div>
+        <div class="kpi-note">${readyOut.length} phiếu đã duyệt chờ xuất kho</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Phiếu Nhập / Xuất Kỳ này</div>
+        <div class="kpi-value">${state.phieuNhap.length} / ${state.phieuXuat.length}</div>
+        <div class="kpi-note">${lockedWh ? `Đang khóa kiểm kê ${lockedWh} kho` : 'Không có kho bị khóa kiểm kê'}</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="badge badge-danger">CẢNH BÁO ĐỎ</span> Vật tư dưới Ngưỡng Tồn An toàn</div>
+          <button class="btn btn-sm btn-outline" onclick="navigate('uc02')">Xem Danh mục</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Kho</th><th>Mã VT</th><th>Tên Vật tư</th><th class="num">Tồn</th><th class="num">Ngưỡng Min</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              ${alerts.length ? alerts.map(a => `
+                <tr>
+                  <td><code>${esc(a.maKho)}</code></td>
+                  <td><code>${esc(a.maSp)}</code></td>
+                  <td>${esc(a.tenSp)}</td>
+                  <td class="num" style="color:#B91C1C;font-weight:700">${a.soLuong} ${esc(a.dvt)}</td>
+                  <td class="num">${a.nguong} ${esc(a.dvt)}</td>
+                  <td>${statusBadge(a.mucDo)}</td>
+                </tr>
+              `).join('') : `<tr><td colspan="6" style="text-align:center;color:#15803D;padding:20px">Mọi vật tư đều nằm trên ngưỡng tồn an toàn.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Hàng đợi Yêu cầu Cấp phát Phòng ban</div>
+          ${hasAccess('uc04') ? `<button class="btn btn-sm btn-primary" onclick="navigate('uc04')">Mở UC04 Duyệt</button>` : ''}
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã YC</th><th>Phòng ban</th><th>Mục đích</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody>
+              ${state.yeuCau.map(y => `
+                <tr>
+                  <td><code>${esc(y.ma)}</code></td>
+                  <td>${esc(y.maPb)}</td>
+                  <td>${esc(y.mucDich)}</td>
+                  <td>${reqStatusBadge(y)}</td>
+                  <td>
+                    ${y.trangThai === 'CHO_DUYET' && hasAccess('uc04') ? `<button class="btn btn-sm btn-warning" onclick="state.uc04SelectedId='${esc(y.ma)}';navigate('uc04')">Thẩm định</button>` :
+                      (y.trangThai === 'DA_DUYET' || y.trangThai === 'DANG_XUAT_KHO') && hasAccess('uc06') ? `<button class="btn btn-sm btn-success" onclick="state.uc06SelectedId='${esc(y.ma)}';navigate('uc06')">Xuất kho</button>` :
+                      `<button class="btn btn-sm btn-outline" onclick="viewReqDetail('${esc(y.ma)}')">Chi tiết</button>`}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Thẻ kho Biến động Gần nhất (Stock Card Ledger)</div>
+        <span style="font-size:12px;color:var(--text-muted)">Cập nhật tức thời sau mỗi giao dịch ACID (BR18, BR24)</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Thời gian</th><th>Mã Chứng từ</th><th>Loại</th><th>Kho</th><th>Mã VT</th><th class="num">Biến động</th><th class="num">Tồn sau GD</th><th>Diễn giải</th></tr></thead>
+          <tbody>
+            ${state.theKho.slice(0, 6).map(t => `
+              <tr>
+                <td>${esc(t.thoiGian)}</td>
+                <td><code>${esc(t.maPhieu)}</code></td>
+                <td>${statusBadge(t.loai)}</td>
+                <td><code>${esc(t.kho)}</code></td>
+                <td><code>${esc(t.maSp)}</code></td>
+                <td class="num" style="font-weight:700;color:${t.thayDoi>=0?'#15803D':'#B91C1C'}">${t.thayDoi>0?'+'+t.thayDoi:t.thayDoi}</td>
+                <td class="num"><strong>${t.tonSau}</strong></td>
+                <td>${esc(t.ghiChu)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// VIEW 1: UC01 - QUẢN TRỊ NGƯỜI DÙNG & PHÂN QUYỀN RBAC
+// ============================================================================
+function renderUC01() {
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">UC01: Quản trị Người dùng, Phòng ban &amp; Phân quyền RBAC</h1>
+        <p class="page-subtitle">Owner: Vũ Hòa Bình (TV1) · Áp dụng BR01 (BCrypt), BR02 (Đặc quyền tối thiểu), BR08 (AuditLog), BR39 (Email/CCCD duy nhất)</p>
+      </div>
+      <button class="btn btn-primary" onclick="openAddUserModal()">+ Cấp Nhân sự &amp; Tài khoản mới</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn ${state.uc01Tab==='users'?'active':''}" onclick="state.uc01Tab='users';renderApp()">Nhân sự &amp; Tài khoản (${state.nhanVien.length})</button>
+      <button class="tab-btn ${state.uc01Tab==='depts'?'active':''}" onclick="state.uc01Tab='depts';renderApp()">Phòng ban &amp; Hạn mức (${state.phongBan.length})</button>
+      <button class="tab-btn ${state.uc01Tab==='matrix'?'active':''}" onclick="state.uc01Tab='matrix';renderApp()">Ma trận 4 Vai trò &amp; Quyền</button>
+      <button class="tab-btn ${state.uc01Tab==='audit'?'active':''}" onclick="state.uc01Tab='audit';renderApp()">Nhật ký Kiểm toán (${state.auditLog.length})</button>
+    </div>
+
+    ${state.uc01Tab === 'users' ? `
+      <div class="card">
+        <div class="card-header"><div class="card-title">Danh sách Nhân viên, Tài khoản &amp; Gán Vai trò RBAC</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã NV</th><th>Họ và tên</th><th>Email / CCCD</th><th>Phòng ban</th><th>Tài khoản</th><th>Vai trò RBAC</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody>
+              ${state.nhanVien.map(nv => `
+                <tr>
+                  <td><code>${esc(nv.maNv)}</code></td>
+                  <td><strong>${esc(nv.hoTen)}</strong><div style="font-size:11.5px;color:#64748B">${esc(nv.chucVu)}</div></td>
+                  <td>${esc(nv.email)}<div class="mono" style="color:#64748B">CCCD: ${esc(nv.cccd)}</div></td>
+                  <td><code>${esc(nv.maPb)}</code></td>
+                  <td><code>${esc(nv.username)}</code></td>
+                  <td>${nv.roles.map(r => `<span class="badge badge-info">${esc(r)}</span>`).join(' ')}</td>
+                  <td>${statusBadge(nv.trangThai)}</td>
+                  <td style="display:flex;gap:6px">
+                    <button class="btn btn-sm btn-outline" onclick="openAssignRoleModal('${esc(nv.maNv)}')">Gán Vai trò</button>
+                    <button class="btn btn-sm ${nv.trangThai==='HOAT_DONG'?'btn-danger':'btn-success'}" onclick="toggleUserLock('${esc(nv.maNv)}')">
+                      ${nv.trangThai==='HOAT_DONG'?'Tạm khóa':nv.trangThai==='CHO_KICH_HOAT'?'Kích hoạt':'Mở khóa'}
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : state.uc01Tab === 'depts' ? `
+      <div class="card">
+        <div class="card-header"><div class="card-title">Cơ cấu Phòng ban &amp; Định mức Cấp phát Kỳ (Kiểm tra tại UC03 - BR35)</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã PB</th><th>Tên Phòng ban / Đơn vị</th><th>Địa điểm &amp; Liên hệ</th><th class="num">Định mức kỳ (ĐV quy chuẩn)</th><th class="num">Hạn mức Máy tính Dell</th><th class="num">Hạn mức Giấy A4</th><th class="num">Hạn mức Mực in</th></tr></thead>
+            <tbody>
+              ${state.phongBan.map(pb => `
+                <tr>
+                  <td><code>${esc(pb.ma)}</code></td>
+                  <td><strong>${esc(pb.ten)}</strong></td>
+                  <td>${esc(pb.diaDiem)} · ${esc(pb.dienThoai)}</td>
+                  <td class="num"><span class="badge badge-info">${pb.dinhMucKy} ĐV</span></td>
+                  <td class="num"><strong>${pb.hanMucKy['VT-DELL-OPT'] || 0}</strong> Bộ</td>
+                  <td class="num"><strong>${pb.hanMucKy['VT-GIAY-A4'] || 0}</strong> Ram</td>
+                  <td class="num"><strong>${pb.hanMucKy['VT-MUC-IN'] || 0}</strong> Hộp</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : state.uc01Tab === 'matrix' ? `
+      <div class="card">
+        <div class="card-header"><div class="card-title">Ma trận Phân quyền RBAC trên 07 Ca sử dụng Cốt lõi</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Phân hệ / Ca sử dụng</th><th>Admin</th><th>Quản lý kho</th><th>Đại diện Phòng ban</th><th>Thủ kho / NV kho</th></tr></thead>
+            <tbody>
+              <tr><td><strong>UC01:</strong> Quản trị Người dùng &amp; RBAC</td><td><span class="badge badge-success">Toàn quyền (R/W)</span></td><td><span class="badge badge-neutral">Không quyền</span></td><td><span class="badge badge-neutral">Không quyền</span></td><td><span class="badge badge-neutral">Không quyền</span></td></tr>
+              <tr><td><strong>UC02:</strong> Danh mục &amp; Hồ sơ Vật tư</td><td><span class="badge badge-info">Xem / Tra cứu</span></td><td><span class="badge badge-success">Toàn quyền (R/W)</span></td><td><span class="badge badge-info">Tra cứu VT</span></td><td><span class="badge badge-info">Tra cứu VT &amp; Kệ</span></td></tr>
+              <tr><td><strong>UC03:</strong> Lập &amp; Theo dõi Yêu cầu</td><td><span class="badge badge-neutral">Không tham gia</span></td><td><span class="badge badge-neutral">Không tham gia</span></td><td><span class="badge badge-success">Tạo &amp; Hủy YC</span></td><td><span class="badge badge-neutral">Không tham gia</span></td></tr>
+              <tr><td><strong>UC04:</strong> Thẩm định &amp; Duyệt Yêu cầu</td><td><span class="badge badge-neutral">Không tham gia</span></td><td><span class="badge badge-success">Duyệt / Từ chối</span></td><td><span class="badge badge-neutral">Không quyền</span></td><td><span class="badge badge-neutral">Không tham gia</span></td></tr>
+              <tr><td><strong>UC05:</strong> Nhập kho &amp; Điều chuyển</td><td><span class="badge badge-neutral">Không tham gia</span></td><td><span class="badge badge-info">Giám sát &amp; Duyệt ĐC</span></td><td><span class="badge badge-neutral">Không quyền</span></td><td><span class="badge badge-success">Lập phiếu &amp; Gán kệ</span></td></tr>
+              <tr><td><strong>UC06:</strong> Xuất kho &amp; Bàn giao</td><td><span class="badge badge-neutral">Không tham gia</span></td><td><span class="badge badge-info">Giám sát cấp phát</span></td><td><span class="badge badge-purple">Ký nhận bàn giao</span></td><td><span class="badge badge-success">Xuất kho &amp; Ký giao</span></td></tr>
+              <tr><td><strong>UC07:</strong> Kiểm kê &amp; Báo cáo X-N-T</td><td><span class="badge badge-info">Xem Báo cáo</span></td><td><span class="badge badge-success">Chủ trì &amp; Cân bằng</span></td><td><span class="badge badge-neutral">Không quyền</span></td><td><span class="badge badge-warning">Kiểm đếm thực tế</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : `
+      <div class="card">
+        <div class="card-header"><div class="card-title">Nhật ký Kiểm toán Hệ thống (AuditLog — BR08)</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Thời điểm</th><th>Tác nhân</th><th>UC</th><th>Hành động</th><th>Chi tiết</th></tr></thead>
+            <tbody>
+              ${state.auditLog.map(l => `
+                <tr>
+                  <td class="mono">${esc(l.time)}</td>
+                  <td><code>${esc(l.actor)}</code></td>
+                  <td><span class="badge badge-info">${esc(l.uc)}</span></td>
+                  <td><code>${esc(l.action)}</code></td>
+                  <td>${esc(l.detail)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `}
+  `;
+}
+
+function toggleUserLock(maNv) {
+  const nv = getNv(maNv);
+  if (nv.maNv === 'NV001') { toast('Không thể tự khóa tài khoản Quản trị tối cao NV001!', 'danger'); return; }
+  nv.trangThai = nv.trangThai === 'HOAT_DONG' ? 'TAM_KHOA' : 'HOAT_DONG';
+  logAudit('UC01', nv.trangThai === 'TAM_KHOA' ? 'LOCK_ACCOUNT' : 'UNLOCK_ACCOUNT', `Chuyển trạng thái tài khoản ${nv.username} sang ${nv.trangThai}`);
+  toast(`Đã cập nhật trạng thái tài khoản <b>${esc(nv.username)}</b>: ${nv.trangThai}`, 'success');
+  renderApp();
+}
+
+function openAssignRoleModal(maNv) {
+  const nv = getNv(maNv);
+  const allRoles = Object.keys(ROLES);
+  openModal(`Gán Vai trò RBAC — ${nv.hoTen} (${nv.username})`, `
+    <div class="banner banner-info">Chọn một hoặc nhiều vai trò chuẩn (BR02). Mọi thay đổi sẽ được ghi vào Nhật ký Kiểm toán AuditLog (BR08).</div>
+    ${allRoles.map(r => `
+      <label style="display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;cursor:pointer">
+        <input type="checkbox" name="roleCheck" value="${r}" ${nv.roles.includes(r) ? 'checked' : ''} style="width:auto">
+        <div><strong>${esc(ROLES[r].label)}</strong> (<code>${esc(r)}</code>)</div>
+      </label>
+    `).join('')}
+  `, `<button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-primary" onclick="saveAssignedRoles('${esc(maNv)}')">Lưu phân quyền</button>`);
+}
+
+function saveAssignedRoles(maNv) {
+  const checked = [...document.querySelectorAll('input[name="roleCheck"]:checked')].map(el => el.value);
+  if (!checked.length) { toast('Phải chọn ít nhất 1 vai trò!', 'danger'); return; }
+  const nv = getNv(maNv);
+  nv.roles = checked;
+  logAudit('UC01', 'UPDATE_RBAC', `Gán vai trò [${checked.join(', ')}] cho ${nv.username}`);
+  closeModal();
+  toast(`Đã cập nhật vai trò cho <b>${esc(nv.hoTen)}</b>`, 'success');
+  renderApp();
+}
+
+function openAddUserModal() {
+  openModal('Thêm Nhân sự & Cấp Tài khoản mới (UC01)', `
+    <div class="form-grid">
+      <div class="form-group"><label>Họ và tên <span class="req">*</span></label><input id="newNvName" type="text" placeholder="VD: Nguyễn Minh Hải"></div>
+      <div class="form-group"><label>Email nội bộ <span class="req">*</span></label><input id="newNvEmail" type="email" placeholder="hai.nm@organization.vn"></div>
+      <div class="form-group"><label>Số CCCD <span class="req">*</span></label><input id="newNvCccd" type="text" placeholder="001099007788"></div>
+      <div class="form-group"><label>Số điện thoại</label><input id="newNvPhone" type="text" value="0912000999"></div>
+      <div class="form-group"><label>Phòng ban</label>
+        <select id="newNvDept">${state.phongBan.map(p => `<option value="${p.ma}">${esc(p.ten)}</option>`).join('')}</select>
+      </div>
+      <div class="form-group"><label>Tên đăng nhập <span class="req">*</span></label><input id="newNvUser" type="text" placeholder="hai.nm"></div>
+      <div class="form-group"><label>Vai trò gán</label>
+        <select id="newNvRole">${Object.keys(ROLES).map(r => `<option value="${r}">${esc(ROLES[r].label)}</option>`).join('')}</select>
+      </div>
+      <div class="form-group"><label>Chức vụ</label><input id="newNvTitle" type="text" value="Chuyên viên"></div>
+    </div>
+    <div class="banner banner-warning" style="margin-top:12px">Mật khẩu khởi tạo được băm BCrypt (BR01) và bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên (BR40).</div>
+  `, `<button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-primary" onclick="saveNewUser()">Lưu &amp; Cấp tài khoản</button>`);
+}
+
+function saveNewUser() {
+  const hoTen = document.getElementById('newNvName').value.trim();
+  const email = document.getElementById('newNvEmail').value.trim();
+  const cccd = document.getElementById('newNvCccd').value.trim();
+  const username = document.getElementById('newNvUser').value.trim();
+  if (!hoTen || !email || !cccd || !username) { toast('Vui lòng nhập đủ Họ tên, Email, CCCD và Tên đăng nhập!', 'danger'); return; }
+  if (state.nhanVien.some(n => n.email === email || n.cccd === cccd || n.username === username)) {
+    toast('Vi phạm BR39: Email, CCCD hoặc Tên đăng nhập đã tồn tại!', 'danger'); return;
+  }
+  const maNv = 'NV' + String(state.nhanVien.length + 1).padStart(3, '0');
+  state.nhanVien.push({
+    maNv, hoTen, email, cccd,
+    sdt: document.getElementById('newNvPhone').value.trim(),
+    chucVu: document.getElementById('newNvTitle').value.trim(),
+    maPb: document.getElementById('newNvDept').value,
+    username,
+    roles: [document.getElementById('newNvRole').value],
+    trangThai: 'HOAT_DONG'
+  });
+  logAudit('UC01', 'CREATE_USER', `Tạo nhân viên ${maNv} (${hoTen}) và tài khoản ${username} (BCrypt + firstLogin=true)`);
+  closeModal();
+  toast(`Đã cấp tài khoản <b>${esc(username)}</b> cho ${esc(hoTen)} &amp; gửi email kích hoạt!`, 'success');
+  renderApp();
+}
+
+// ============================================================================
+// VIEW 2: UC02 - DANH MỤC & HỒ SƠ VẬT TƯ, THIẾT BỊ
+// ============================================================================
+function renderUC02() {
+  const canEdit = accessMode('uc02') === 'rw';
+  const roots = state.danhMuc.filter(d => !d.cha);
+  const childCats = state.danhMuc.filter(d => d.cha);
+  const matchingCatIds = state.uc02Category === 'ALL' ? null : [state.uc02Category, ...state.danhMuc.filter(d => d.cha === state.uc02Category).map(d => d.ma)];
+  const kw = state.uc02Search.trim().toLowerCase();
+  const list = state.vatTu.filter(vt => {
+    const okCat = !matchingCatIds || matchingCatIds.includes(vt.danhMuc);
+    const okKw = !kw || vt.ma.toLowerCase().includes(kw) || vt.ten.toLowerCase().includes(kw) || vt.quyCach.toLowerCase().includes(kw);
+    return okCat && okKw;
+  });
+
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">UC02: Quản lý Danh mục &amp; Hồ sơ Vật tư, Thiết bị</h1>
+        <p class="page-subtitle">Owner: Nguyễn Trung Ngân (TV4) · Cây danh mục 2 cấp (BR11), Ngưỡng tồn Min/Max (BR06), Định vị Dãy-Kệ-Tầng-Ô</p>
+      </div>
+      ${canEdit ? `<button class="btn btn-primary" onclick="openAddMaterialModal()">+ Thêm Vật tư Mới</button>` : `<span class="badge badge-info">Chế độ Chỉ xem (Read-only)</span>`}
+    </div>
+
+    <div class="grid-sidebar-split">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Cây Danh mục (2 cấp)</div></div>
+        <div class="card-body">
+          <ul class="cat-tree">
+            <li class="cat-node ${state.uc02Category==='ALL'?'active':''}" onclick="state.uc02Category='ALL';renderApp()">
+              <span>Tất cả Vật tư</span><span class="badge badge-neutral">${state.vatTu.length}</span>
+            </li>
+            ${roots.map(r => {
+              const kids = childCats.filter(c => c.cha === r.ma);
+              return `
+                <li class="cat-node ${state.uc02Category===r.ma?'active':''}" onclick="state.uc02Category='${esc(r.ma)}';renderApp()">
+                  <span>${esc(r.ten)}</span><code>${esc(r.ma)}</code>
+                </li>
+                ${kids.map(k => `
+                  <li class="cat-node cat-child ${state.uc02Category===k.ma?'active':''}" onclick="state.uc02Category='${esc(k.ma)}';renderApp()">
+                    <span>↳ ${esc(k.ten)}</span><code>${esc(k.ma)}</code>
+                  </li>
+                `).join('')}
+              `;
+            }).join('')}
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Danh sách Vật tư, Thiết bị (${list.length})</div>
+          <div class="search-box">
+            <input id="globalSearchInput" type="text" placeholder="Tìm theo Mã VT, Tên hoặc Quy cách (Ctrl+K)..." value="${esc(state.uc02Search)}" oninput="state.uc02Search=this.value; renderMaterialsRowsOnly()">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã VT</th><th>Tên Vật tư &amp; Quy cách</th><th>ĐVT</th><th class="num">Kho Tổng</th><th class="num">Kho Dự phòng</th><th class="num">Ngưỡng Min / Max</th><th>Vị trí Kệ</th><th>Trạng thái</th>${canEdit?'<th>Thao tác</th>':''}</tr></thead>
+            <tbody id="materialsTbody">
+              ${buildMaterialsRows(list, canEdit)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function buildMaterialsRows(list, canEdit) {
+  return list.map(vt => {
+    const r1 = getStockRec('KHO-HN-01', vt.ma);
+    const r2 = getStockRec('KHO-HN-02', vt.ma);
+    const q1 = r1 ? r1.soLuong : 0;
+    const q2 = r2 ? r2.soLuong : 0;
+    const low1 = r1 && q1 <= vt.min;
+    const low2 = r2 && q2 <= vt.min;
+    return `
+      <tr>
+        <td><code>${esc(vt.ma)}</code></td>
+        <td><strong>${esc(vt.ten)}</strong><div style="font-size:11.5px;color:#64748B">${esc(vt.quyCach)}</div></td>
+        <td>${esc(vt.dvt)}</td>
+        <td class="num" style="font-weight:700;color:${low1?'#B91C1C':'#0F172A'}">${q1}${r1 && r1.giuCho ? `<div style="font-size:10.5px;color:#64748B;font-weight:500">Giữ chỗ: ${r1.giuCho}</div>` : ''}</td>
+        <td class="num" style="font-weight:700;color:${low2?'#B91C1C':r2?'#0F172A':'#94A3B8'}">${r2 ? q2 : '-'}${r2 && r2.giuCho ? `<div style="font-size:10.5px;color:#64748B;font-weight:500">Giữ chỗ: ${r2.giuCho}</div>` : ''}</td>
+        <td class="num">${vt.min} / ${vt.max}</td>
+        <td><code>${esc(vt.viTri)}</code></td>
+        <td>${statusBadge(vt.trangThai)}</td>
+        ${canEdit ? `<td><button class="btn btn-sm btn-outline" onclick="openEditMaterialModal('${esc(vt.ma)}')">Sửa định mức</button></td>` : ''}
+      </tr>
+    `;
+  }).join('') || `<tr><td colspan="${canEdit ? 9 : 8}" style="text-align:center;padding:20px;color:#64748B">Không tìm thấy vật tư phù hợp.</td></tr>`;
+}
+
+function renderMaterialsRowsOnly() {
+  const canEdit = accessMode('uc02') === 'rw';
+  const matchingCatIds = state.uc02Category === 'ALL' ? null : [state.uc02Category, ...state.danhMuc.filter(d => d.cha === state.uc02Category).map(d => d.ma)];
+  const kw = state.uc02Search.trim().toLowerCase();
+  const list = state.vatTu.filter(vt => {
+    const okCat = !matchingCatIds || matchingCatIds.includes(vt.danhMuc);
+    const okKw = !kw || vt.ma.toLowerCase().includes(kw) || vt.ten.toLowerCase().includes(kw) || vt.quyCach.toLowerCase().includes(kw);
+    return okCat && okKw;
+  });
+  const tbody = document.getElementById('materialsTbody');
+  if (tbody) tbody.innerHTML = buildMaterialsRows(list, canEdit);
+}
+
+function openAddMaterialModal() {
+  openModal('Thêm Mới Vật tư / Thiết bị (UC02)', `
+    <div class="form-grid">
+      <div class="form-group"><label>Mã vật tư (duy nhất - BR04) <span class="req">*</span></label><input id="mMa" type="text" placeholder="VD: VT-SWITCH-24P"></div>
+      <div class="form-group"><label>Tên vật tư <span class="req">*</span></label><input id="mTen" type="text" placeholder="Thiết bị chia mạng 24 cổng"></div>
+      <div class="form-group"><label>Danh mục</label><select id="mDm">${state.danhMuc.map(d => `<option value="${d.ma}">${esc(d.ten)}</option>`).join('')}</select></div>
+      <div class="form-group"><label>Đơn vị tính</label><input id="mDvt" type="text" value="Chiếc"></div>
+      <div class="form-group"><label>Ngưỡng tồn tối thiểu (Min >= 0)</label><input id="mMin" type="number" min="0" value="5"></div>
+      <div class="form-group"><label>Ngưỡng tồn tối đa (Max)</label><input id="mMax" type="number" min="1" value="30"></div>
+      <div class="form-group"><label>Vị trí kệ mặc định</label><select id="mVt">${state.viTri.map(v => `<option value="${v.ma}">${esc(v.ma)} (${esc(v.moTa)})</option>`).join('')}</select></div>
+      <div class="form-group"><label>Quy cách kỹ thuật</label><input id="mQc" type="text" placeholder="Gigabit Ethernet, Rackmount 1U"></div>
+    </div>
+  `, `<button class="btn btn-outline" onclick="closeModal()">Hủy</button><button class="btn btn-primary" onclick="saveNewMaterial()">Lưu Vật tư</button>`);
+}
+
+function saveNewMaterial() {
+  const ma = document.getElementById('mMa').value.trim().toUpperCase();
+  const ten = document.getElementById('mTen').value.trim();
+  const min = parseInt(document.getElementById('mMin').value, 10);
+  const max = parseInt(document.getElementById('mMax').value, 10);
+  if (!ma || !ten) { toast('Vui lòng nhập Mã vật tư và Tên vật tư!', 'danger'); return; }
+  if (state.vatTu.some(v => v.ma === ma)) { toast('Vi phạm BR04: Mã vật tư đã tồn tại!', 'danger'); return; }
+  if (isNaN(min) || min < 0 || max < min) { toast('Vi phạm BR06: Ngưỡng Min >= 0 và Max >= Min!', 'danger'); return; }
+  state.vatTu.push({
+    ma, ten, dvt: document.getElementById('mDvt').value.trim() || 'Cái',
+    quyCach: document.getElementById('mQc').value.trim(), min, max,
+    danhMuc: document.getElementById('mDm').value, viTri: document.getElementById('mVt').value, trangThai: 'DANG_SU_DUNG'
+  });
+  ensureStockRec(state.kho[0].ma, ma);
+  state.tonDauKy[ma] = 0;
+  logAudit('UC02', 'CREATE_MATERIAL', `Thêm mới vật tư ${ma} (${ten}), Min=${min}, Max=${max}`);
+  closeModal();
+  toast(`Đã thêm vật tư <b>${esc(ma)}</b> và khởi tạo ngưỡng cảnh báo!`, 'success');
+  renderApp();
+}
+
+function openEditMaterialModal(ma) {
+  const vt = getMat(ma);
+  openModal(`Cấu hình Định mức & Vị trí — ${vt.ma}`, `
+    <div class="form-grid">
+      <div class="form-group"><label>Mã VT (Không sửa sau lưu hành - BR07)</label><input type="text" value="${esc(vt.ma)}" readonly></div>
+      <div class="form-group"><label>Tên vật tư</label><input id="eTen" type="text" value="${esc(vt.ten)}"></div>
+      <div class="form-group"><label>Ngưỡng Min (BR06)</label><input id="eMin" type="number" min="0" value="${vt.min}"></div>
+      <div class="form-group"><label>Ngưỡng Max</label><input id="eMax" type="number" min="1" value="${vt.max}"></div>
+      <div class="form-group"><label>Vị trí Kệ</label><select id="eVt">${state.viTri.map(v => `<option value="${v.ma}" ${v.ma===vt.viTri?'selected':''}>${esc(v.ma)} (${esc(v.moTa)})</option>`).join('')}</select></div>
+      <div class="form-group"><label>Trạng thái lưu hành</label><select id="eSt">
+        <option value="DANG_SU_DUNG" ${vt.trangThai==='DANG_SU_DUNG'?'selected':''}>DANG_SU_DUNG</option>
+        <option value="NGUNG_SU_DUNG" ${vt.trangThai==='NGUNG_SU_DUNG'?'selected':''}>NGUNG_SU_DUNG</option>
+      </select></div>
+    </div>
+  `, `<button class="btn btn-outline" onclick="closeModal()">Hủy</button><button class="btn btn-primary" onclick="saveEditMaterial('${esc(ma)}')">Cập nhật</button>`);
+}
+
+function saveEditMaterial(ma) {
+  const vt = getMat(ma);
+  const min = parseInt(document.getElementById('eMin').value, 10);
+  const max = parseInt(document.getElementById('eMax').value, 10);
+  if (isNaN(min) || min < 0 || max < min) { toast('Ngưỡng Min phải >= 0 và Max >= Min!', 'danger'); return; }
+  vt.ten = document.getElementById('eTen').value.trim() || vt.ten;
+  vt.min = min; vt.max = max;
+  vt.viTri = document.getElementById('eVt').value;
+  vt.trangThai = document.getElementById('eSt').value;
+  logAudit('UC02', 'UPDATE_MATERIAL', `Cập nhật ${ma}: Min=${min}, Max=${max}, ViTri=${vt.viTri}, Status=${vt.trangThai}`);
+  closeModal();
+  toast(`Đã cập nhật hồ sơ vật tư <b>${esc(ma)}</b>`, 'success');
+  renderApp();
+}
+
+// ============================================================================
+// VIEW 3: UC03 - LẬP & THEO DÕI YÊU CẦU CẤP PHÁT
+// ============================================================================
+function renderUC03() {
+  const activeRole = ROLES[state.currentRole];
+  const dept = getDept(activeRole.dept);
+  const autoCode = `YCCP-2026-${String(state.yeuCau.length + 1).padStart(3, '0')}`;
+  const today = new Date().toISOString().slice(0, 10);
+
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">UC03: Lập &amp; Theo dõi Yêu cầu Cấp phát Vật tư</h1>
+        <p class="page-subtitle">Owner: Lý Công Hiếu (TV2) · Tự sinh mã phiếu (BR32), Kiểm tra hạn mức đơn vị thời gian thực (BR35)</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Khởi tạo Phiếu Yêu cầu Cấp phát Mới</div></div>
+        <div class="card-body">
+          <div class="form-grid" style="margin-bottom:12px">
+            <div class="form-group"><label>Mã phiếu (Tự sinh - BR32)</label><input id="reqCode" type="text" value="${autoCode}" readonly></div>
+            <div class="form-group"><label>Phòng ban Đề xuất</label>
+              <select id="reqDept" onchange="checkQuotaPreview()">${state.phongBan.map(p => `<option value="${p.ma}" ${p.ma===dept.ma?'selected':''}>${esc(p.ten)}</option>`).join('')}</select>
+            </div>
+            <div class="form-group"><label>Mục đích sử dụng <span class="req">*</span></label><input id="reqPurpose" type="text" value="Bổ sung thiết bị làm việc và vật tư văn phòng quý IV"></div>
+            <div class="form-group"><label>Ngày cần nhận (BR36)</label><input id="reqNeedDate" type="date" value="${today}"></div>
+          </div>
+
+          <div class="form-grid" style="align-items:end;margin-bottom:10px">
+            <div class="form-group"><label>Chọn Vật tư (Đang lưu hành)</label>
+              <select id="reqItemSp" onchange="checkQuotaPreview()">
+                ${state.vatTu.filter(v => v.trangThai === 'DANG_SU_DUNG').map(v => `<option value="${v.ma}">${esc(v.ma)} — ${esc(v.ten)} (Tồn: ${totalStock(v.ma)} ${esc(v.dvt)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group"><label>Số lượng Yêu cầu (> 0)</label>
+              <input id="reqItemQty" type="number" min="1" value="3" oninput="checkQuotaPreview()">
+            </div>
+          </div>
+
+          <div id="quotaPreviewBox"></div>
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+            <button class="btn btn-primary" onclick="submitNewRequest()">Gửi Yêu cầu Phê duyệt (CHO_DUYET)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Theo dõi Tiến độ Phiếu Yêu cầu (${state.yeuCau.length})</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã YC</th><th>Phòng ban</th><th>Vật tư &amp; SL</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody>
+              ${state.yeuCau.map(y => `
+                <tr>
+                  <td><code>${esc(y.ma)}</code><div style="font-size:11px;color:#64748B">${esc(y.ngayYc)}</div></td>
+                  <td>${esc(y.maPb)}</td>
+                  <td>${y.items.map(i => `<div><code>${esc(i.maSp)}</code>: <b>${i.slYc}</b>${i.slDuyet ? ` (Duyệt: ${i.slDuyet})` : ''}</div>`).join('')}</td>
+                  <td>${reqStatusBadge(y)}${y.lyDoTuChoi ? `<div style="font-size:11px;color:#B91C1C">Lý do: ${esc(y.lyDoTuChoi)}</div>` : ''}</td>
+                  <td>
+                    ${y.trangThai === 'CHO_DUYET' ? `<button class="btn btn-sm btn-danger" onclick="cancelRequest('${esc(y.ma)}')">Hủy</button>` : `<button class="btn btn-sm btn-outline" onclick="viewReqDetail('${esc(y.ma)}')">Xem</button>`}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function checkQuotaPreview() {
+  const box = document.getElementById('quotaPreviewBox');
+  if (!box) return;
+  const maPb = document.getElementById('reqDept').value;
+  const maSp = document.getElementById('reqItemSp').value;
+  const qty = parseInt(document.getElementById('reqItemQty').value, 10) || 0;
+  const dept = getDept(maPb);
+  const limit = dept.hanMucKy?.[maSp] ?? 20;
+  const used = getDeptUsedInPeriod(maPb, maSp);
+  const remain = Math.max(0, limit - used);
+  const totalLimit = dept.dinhMucKy || 0;
+  const totalUsed = getDeptTotalUnitsUsed(maPb);
+  const mat = getMat(maSp);
+  const over = qty > remain || (totalLimit > 0 && totalUsed + qty > totalLimit);
+
+  box.innerHTML = `<div class="banner ${over ? 'banner-warning' : 'banner-info'}">
+    <div>
+      <strong>Kiểm soát Định mức Kỳ (BR35) — ${esc(maPb)} (Định mức kỳ: ${totalUsed}/${totalLimit} ĐV quy chuẩn):</strong>
+      Hạn mức riêng <code>${esc(maSp)}</code> là <b>${limit} ${esc(mat.dvt)}</b> | Đã đề xuất/cấp: <b>${used}</b> | Còn lại: <b>${remain}</b>.
+      ${over ? `<div style="margin-top:4px;color:#92400E"><b>Cảnh báo vượt định mức:</b> Yêu cầu ${qty} ${esc(mat.dvt)} vượt định mức còn lại. Quản lý kho sẽ thẩm định kỹ tại UC04!</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function submitNewRequest() {
+  const ma = document.getElementById('reqCode').value;
+  const maPb = document.getElementById('reqDept').value;
+  const mucDich = document.getElementById('reqPurpose').value.trim();
+  const ngayCan = document.getElementById('reqNeedDate').value;
+  const maSp = document.getElementById('reqItemSp').value;
+  const slYc = parseInt(document.getElementById('reqItemQty').value, 10);
+  if (!mucDich) { toast('Vi phạm BR33: Bắt buộc nhập mục đích sử dụng!', 'danger'); return; }
+  if (!slYc || slYc <= 0) { toast('Vi phạm BR34: Số lượng yêu cầu phải > 0!', 'danger'); return; }
+
+  state.yeuCau.unshift({
+    ma, maPb, nguoiYc: ROLES[state.currentRole].maNv, nguoiDuyet: null,
+    ngayYc: nowStr(), ngayCan, mucDich, trangThai: 'CHO_DUYET', duyetMotPhan: false, maKhoXuat: null, lyDoTuChoi: '', ghiChu: '',
+    items: [{ maSp, slYc, slDuyet: 0 }]
+  });
+  state.uc04SelectedId = ma;
+  logAudit('UC03', 'CREATE_REQUEST', `Tạo phiếu yêu cầu ${ma} (${maPb}) cho ${maSp} x${slYc}`);
+  toast(`Đã gửi phiếu yêu cầu <b>${esc(ma)}</b> sang hàng đợi thẩm định UC04!`, 'success');
+  renderApp();
+}
+
+function cancelRequest(ma) {
+  const req = state.yeuCau.find(y => y.ma === ma);
+  if (!req || req.trangThai !== 'CHO_DUYET') return;
+  req.trangThai = 'DA_HUY';
+  logAudit('UC03', 'CANCEL_REQUEST', `Hủy phiếu ${ma} khi chưa phê duyệt`);
+  toast(`Đã hủy phiếu <b>${esc(ma)}</b>`, 'warning');
+  renderApp();
+}
+
+function viewReqDetail(ma) {
+  const req = state.yeuCau.find(y => y.ma === ma);
+  if (!req) return;
+  openModal(`Chi tiết Phiếu Yêu cầu — ${req.ma}`, `
+    <p><strong>Phòng ban:</strong> ${esc(getDept(req.maPb).ten)} (${esc(req.maPb)})</p>
+    <p><strong>Mục đích:</strong> ${esc(req.mucDich)}</p>
+    <p><strong>Trạng thái:</strong> ${reqStatusBadge(req)}</p>
+    ${req.maKhoXuat ? `<p><strong>Kho xuất giữ chỗ:</strong> <code>${esc(req.maKhoXuat)}</code></p>` : ''}
+    ${req.lyDoTuChoi ? `<div class="banner banner-danger" style="margin-top:8px">Lý do từ chối: ${esc(req.lyDoTuChoi)}</div>` : ''}
+    <table style="margin-top:12px">
+      <thead><tr><th>Mã VT</th><th>Tên Vật tư</th><th class="num">SL Yêu cầu</th><th class="num">SL Duyệt</th></tr></thead>
+      <tbody>${req.items.map(i => `<tr><td><code>${esc(i.maSp)}</code></td><td>${esc(getMat(i.maSp).ten)}</td><td class="num">${i.slYc}</td><td class="num">${i.slDuyet}</td></tr>`).join('')}</tbody>
+    </table>
+  `, `<button class="btn btn-primary" onclick="closeModal()">Đóng</button>`);
+}
+
+// ============================================================================
+// VIEW 4: UC04 - THẨM ĐỊNH & PHÊ DUYỆT YÊU CẦU CẤP PHÁT
+// ============================================================================
+function renderUC04() {
+  const queue = state.yeuCau.filter(y => y.trangThai === 'CHO_DUYET');
+  const selected = state.yeuCau.find(y => y.ma === state.uc04SelectedId) || queue[0] || state.yeuCau[0];
+  if (selected) state.uc04SelectedId = selected.ma;
+  const activeKho = (selected && selected.maKhoXuat) ? selected.maKhoXuat : (state.uc04SelectedKho || state.kho[0].ma);
+  const khoLocked = getKho(activeKho).dangKhoaKiemKe;
+
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">UC04: Thẩm định &amp; Phê duyệt Yêu cầu Cấp phát</h1>
+        <p class="page-subtitle">Owner: Phạm Duy Hiếu (TV3) · Đối soát tồn kho khả dụng &amp; giữ chỗ <code>so_luong_da_giu_cho</code> (BR21), Duyệt toàn phần / một phần (BR38), Từ chối ≥ 10 ký tự (BR37)</p>
+      </div>
+    </div>
+
+    <div class="grid-sidebar-split">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Hàng đợi Chờ duyệt (${queue.length})</div></div>
+        <div class="card-body">
+          ${state.yeuCau.map(y => `
+            <div onclick="state.uc04SelectedId='${esc(y.ma)}';renderApp()" style="padding:10px;border:1px solid ${selected && selected.ma===y.ma?'#2563EB':'var(--border)'};background:${selected && selected.ma===y.ma?'#EFF6FF':'#fff'};border-radius:8px;margin-bottom:8px;cursor:pointer">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                <code>${esc(y.ma)}</code> ${reqStatusBadge(y)}
+              </div>
+              <div style="font-weight:600;margin-top:4px">${esc(y.maPb)}</div>
+              <div style="font-size:12px;color:#64748B">${esc(y.mucDich)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Hồ sơ Thẩm định: <code>${selected ? esc(selected.ma) : '-'}</code></div>
+          ${selected ? reqStatusBadge(selected) : ''}
+        </div>
+        <div class="card-body">
+          ${selected ? `
+            <div class="form-grid" style="margin-bottom:14px">
+              <div><strong>Phòng ban:</strong> ${esc(getDept(selected.maPb).ten)}</div>
+              <div><strong>Người lập:</strong> ${esc(getNv(selected.nguoiYc).hoTen)}</div>
+              <div><strong>Ngày lập / Cần nhận:</strong> ${esc(selected.ngayYc)} / ${esc(selected.ngayCan)}</div>
+              <div><strong>Mục đích:</strong> ${esc(selected.mucDich)}</div>
+              <div class="form-group">
+                <label>Kho xuất đối soát &amp; giữ chỗ</label>
+                ${selected.trangThai === 'CHO_DUYET'
+                  ? `<select id="uc04KhoSelect" onchange="state.uc04SelectedKho=this.value;renderApp()">${state.kho.map(k => `<option value="${esc(k.ma)}" ${k.ma===activeKho?'selected':''}>${esc(k.ten)} (${esc(k.ma)})</option>`).join('')}</select>`
+                  : `<input type="text" value="${esc(getKho(activeKho).ten)} (${esc(activeKho)})" readonly>`}
+              </div>
+            </div>
+            ${khoLocked ? `<div class="banner banner-danger"><strong>Kho ${esc(activeKho)} đang khóa kiểm kê (BR23/BR27):</strong> Không thể phê duyệt giữ chỗ xuất từ kho này cho tới khi hoàn tất kiểm kê.</div>` : ''}
+            ${selected.lyDoTuChoi ? `<div class="banner banner-danger"><strong>Lý do từ chối:</strong> ${esc(selected.lyDoTuChoi)}</div>` : ''}
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Mã VT</th><th>Tên Vật tư</th><th class="num">Thực tế</th><th class="num">Đã giữ chỗ</th><th class="num">Khả dụng (${esc(activeKho)})</th><th class="num">SL Yêu cầu</th><th class="num">SL Duyệt Cấp phát</th></tr></thead>
+                <tbody>
+                  ${selected.items.map((it, idx) => {
+                    const mat = getMat(it.maSp);
+                    const onHand = getOnHand(activeKho, it.maSp);
+                    const reserved = getReserved(activeKho, it.maSp);
+                    const avail = getAvailable(activeKho, it.maSp);
+                    const defaultVal = it.slDuyet || Math.min(it.slYc, avail);
+                    return `
+                      <tr>
+                        <td><code>${esc(it.maSp)}</code></td>
+                        <td>${esc(mat.ten)}</td>
+                        <td class="num">${onHand} ${esc(mat.dvt)}</td>
+                        <td class="num" style="color:#64748B">${reserved}</td>
+                        <td class="num" style="font-weight:700;color:${avail < it.slYc ? '#B91C1C' : '#15803D'}">${avail} ${esc(mat.dvt)}</td>
+                        <td class="num"><strong>${it.slYc}</strong></td>
+                        <td class="num" style="width:140px">
+                          ${selected.trangThai === 'CHO_DUYET'
+                            ? `<input id="approveQty_${idx}" type="number" min="0" max="${it.slYc}" value="${defaultVal}">`
+                            : `<strong>${it.slDuyet}</strong>`}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            ${selected.trangThai === 'CHO_DUYET' ? `
+              <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap">
+                <button class="btn btn-danger" onclick="openRejectModal('${esc(selected.ma)}')">Từ chối (BR37)</button>
+                <button class="btn btn-warning" ${khoLocked?'disabled':''} onclick="approveRequest('${esc(selected.ma)}', true)">Duyệt Một phần</button>
+                <button class="btn btn-success" ${khoLocked?'disabled':''} onclick="approveRequest('${esc(selected.ma)}', false)">Duyệt Toàn phần (100%)</button>
+              </div>
+            ` : `<div class="banner banner-info" style="margin-top:14px">Phiếu ở trạng thái <code>${esc(selected.trangThai)}</code>${selected.duyetMotPhan ? ' (Duyệt một phần)' : ''}${selected.maKhoXuat ? ` · Giữ chỗ tại <code>${esc(selected.maKhoXuat)}</code>` : ''}.</div>`}
+          ` : '<p>Không có yêu cầu nào.</p>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function approveRequest(ma, isPartial) {
+  const req = state.yeuCau.find(y => y.ma === ma);
+  if (!req || req.trangThai !== 'CHO_DUYET') return;
+  const maKho = document.getElementById('uc04KhoSelect')?.value || state.uc04SelectedKho || state.kho[0].ma;
+  if (getKho(maKho).dangKhoaKiemKe) {
+    toast(`Vi phạm BR23/BR27: Kho ${maKho} đang khóa kiểm kê!`, 'danger'); return;
+  }
+  const approvedQtys = [];
+  for (let i = 0; i < req.items.length; i++) {
+    const it = req.items[i];
+    const avail = getAvailable(maKho, it.maSp);
+    const val = isPartial ? parseInt(document.getElementById(`approveQty_${i}`).value, 10) : it.slYc;
+    if (isNaN(val) || val < 0 || val > it.slYc) {
+      toast(`Số lượng duyệt cho ${it.maSp} phải nằm trong khoảng 0..${it.slYc}!`, 'danger'); return;
+    }
+    if (val > avail) {
+      toast(`Không đủ tồn kho khả dụng (${avail}) tại ${maKho} để duyệt ${val} ${it.maSp}! Hãy dùng "Duyệt Một phần".`, 'danger'); return;
+    }
+    approvedQtys.push(val);
+  }
+  if (approvedQtys.every(q => q === 0)) {
+    toast('Tổng số lượng duyệt phải > 0 (hoặc chọn Từ chối yêu cầu)!', 'danger'); return;
+  }
+  req.items.forEach((it, idx) => {
+    it.slDuyet = approvedQtys[idx];
+    if (approvedQtys[idx] > 0) {
+      ensureStockRec(maKho, it.maSp).giuCho += approvedQtys[idx];
+    }
+  });
+  const allFull = req.items.every(it => it.slDuyet === it.slYc);
+  req.trangThai = 'DA_DUYET';
+  req.duyetMotPhan = !allFull;
+  req.maKhoXuat = maKho;
+  req.ghiChu = allFull ? 'Phê duyệt toàn phần (100%)' : 'Phê duyệt một phần theo tồn khả dụng';
+  req.nguoiDuyet = ROLES[state.currentRole].maNv;
+  state.uc06SelectedId = req.ma;
+  state.uc06SelectedKho = maKho;
+  logAudit('UC04', 'APPROVE_REQUEST', `Phê duyệt ${req.ma} (DA_DUYET${req.duyetMotPhan ? ' - Duyệt một phần' : ''}), giữ chỗ tồn tại ${maKho}`);
+  toast(`Đã phê duyệt <b>${esc(req.ma)}</b> (<code>DA_DUYET</code>${req.duyetMotPhan ? ' · Duyệt một phần' : ''}) &amp; giữ chỗ tại <b>${esc(maKho)}</b>!`, 'success');
+  renderApp();
+}
+
+function openRejectModal(ma) {
+  openModal(`Từ chối Phiếu Yêu cầu ${ma} (BR37)`, `
+    <div class="banner banner-warning">Quy tắc BR37: Bắt buộc nhập lý do từ chối cụ thể tối thiểu <strong>10 ký tự</strong> để thông báo về Phòng ban.</div>
+    <div class="form-group">
+      <label>Lý do từ chối <span class="req">*</span></label>
+      <textarea id="rejectReasonInput" rows="3" placeholder="VD: Tồn kho vật tư này tạm thời chưa đủ, đề nghị chuyển sang đợt cấp tháng sau..." oninput="document.getElementById('rejectLen').textContent=this.value.trim().length"></textarea>
+      <div style="font-size:11.5px;color:#64748B">Độ dài hiện tại: <strong id="rejectLen">0</strong>/10 ký tự tối thiểu</div>
+    </div>
+  `, `<button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-danger" onclick="confirmRejectRequest('${esc(ma)}')">Xác nhận Từ chối</button>`);
+}
+
+function confirmRejectRequest(ma) {
+  const reason = document.getElementById('rejectReasonInput').value.trim();
+  if (reason.length < 10) { toast('Vi phạm BR37: Lý do từ chối phải có ít nhất 10 ký tự!', 'danger'); return; }
+  const req = state.yeuCau.find(y => y.ma === ma);
+  req.trangThai = 'TU_CHOI';
+  req.lyDoTuChoi = reason;
+  req.nguoiDuyet = ROLES[state.currentRole].maNv;
+  logAudit('UC04', 'REJECT_REQUEST', `Từ chối ${ma}: ${reason}`);
+  closeModal();
+  toast(`Đã từ chối phiếu <b>${esc(ma)}</b> và gửi email phản hồi Phòng ban.`, 'warning');
+  renderApp();
+}
+
+// ============================================================================
+// VIEW 5: UC05 - QUẢN LÝ NHẬP KHO & ĐIỀU CHUYỂN NỘI BỘ
+// ============================================================================
+function renderUC05() {
+  const canEdit = accessMode('uc05') === 'rw' || state.currentRole === 'ROLE_WAREHOUSE_MGR';
+  const nextCode = `PNK-2026-${101 + state.phieuNhap.length}`;
+
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">UC05: Quản lý Nhập kho &amp; Điều chuyển Vật tư Nội bộ</h1>
+        <p class="page-subtitle">Owner: Hoàng Trọng Đức Anh (TV5) · 3 nguồn nhập (BR14), Gán vị trí Dãy-Kệ-Tầng-Ô, Điều chuyển khớp kho (BR25), Transaction ACID (BR18)</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Lập Phiếu Nhập kho / Lệnh Điều chuyển Nội bộ</div></div>
+        <div class="card-body">
+          <div class="form-grid" style="margin-bottom:12px">
+            <div class="form-group"><label>Mã phiếu nhập (BR13)</label><input id="pnCode" type="text" value="${nextCode}" readonly></div>
+            <div class="form-group"><label>Nguồn / Lý do nhập (BR14)</label>
+              <select id="pnReason" onchange="toggleTransferSrc()">
+                <option value="PHAN_BO_CAP_TREN">Phân bổ từ cấp trên</option>
+                <option value="HOAN_NHAP_PHONG_BAN">Thu hồi / Hoàn nhập phòng ban</option>
+                <option value="CHUYEN_KHO_DEN">Điều chuyển nội bộ giữa 2 kho</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Kho nhận hàng</label>
+              <select id="pnTargetKho">${state.kho.map(k => `<option value="${k.ma}">${esc(k.ten)} (${esc(k.ma)})</option>`).join('')}</select>
+            </div>
+            <div class="form-group" id="pnSourceKhoWrap" style="display:none"><label>Kho nguồn xuất chuyển (BR25)</label>
+              <select id="pnSourceKho">${state.kho.map((k, idx) => `<option value="${k.ma}" ${idx===1?'selected':''}>${esc(k.ten)} (${esc(k.ma)})</option>`).join('')}</select>
+            </div>
+            <div class="form-group"><label>Vật tư tiếp nhận (Quét F2 hoặc chọn)</label>
+              <select id="pnSp">${state.vatTu.filter(v=>v.trangThai==='DANG_SU_DUNG').map(v => `<option value="${v.ma}">${esc(v.ma)} — ${esc(v.ten)}</option>`).join('')}</select>
+            </div>
+            <div class="form-group"><label>Số lượng thực nhận (&gt; 0 - BR15)</label><input id="pnQty" type="number" min="1" value="10"></div>
+            <div class="form-group"><label>Chỉ định Vị trí Dãy-Kệ-Tầng-Ô</label>
+              <select id="pnPos">${state.viTri.map(v => `<option value="${v.ma}">${esc(v.ma)} — ${esc(v.moTa)}</option>`).join('')}</select>
+            </div>
+            <div class="form-group"><label>Ghi chú bàn giao</label><input id="pnNote" type="text" value="Đã kiểm đếm đủ quy cách, nguyên niêm phong"></div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button class="btn btn-primary" ${!canEdit ? 'disabled' : ''} onclick="submitInbound()">Xác nhận Nhập kho &amp; Ghi Thẻ kho</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Lịch sử Phiếu Nhập kho (${state.phieuNhap.length})</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã PNK</th><th>Kho nhận</th><th>Lý do</th><th>Chi tiết vật tư</th><th>In</th></tr></thead>
+            <tbody>
+              ${state.phieuNhap.map(p => `
+                <tr>
+                  <td><code>${esc(p.ma)}</code><div style="font-size:11px;color:#64748B">${esc(p.ngayNhap)}</div></td>
+                  <td><code>${esc(p.khoNhan)}</code>${p.khoNguon ? `<div style="font-size:11px">Từ: ${esc(p.khoNguon)}</div>` : ''}</td>
+                  <td><span class="badge badge-info">${esc(p.lyDo)}</span></td>
+                  <td>${p.items.map(i => `<div><code>${esc(i.maSp)}</code> +<b>${i.sl}</b> (${esc(i.viTri)})</div>`).join('')}</td>
+                  <td><button class="btn btn-sm btn-outline" onclick="printInbound('${esc(p.ma)}')">In PNK</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleTransferSrc() {
+  const el = document.getElementById('pnSourceKhoWrap');
+  if (el) el.style.display = document.getElementById('pnReason').value === 'CHUYEN_KHO_DEN' ? 'flex' : 'none';
+}
+
+function submitInbound() {
+  const ma = document.getElementById('pnCode').value;
+  const lyDo = document.getElementById('pnReason').value;
+  const khoNhan = document.getElementById('pnTargetKho').value;
+  const khoNguon = lyDo === 'CHUYEN_KHO_DEN' ? document.getElementById('pnSourceKho').value : null;
+  const maSp = document.getElementById('pnSp').value;
+  const sl = parseInt(document.getElementById('pnQty').value, 10);
+  const viTri = document.getElementById('pnPos').value;
+  const ghiChu = document.getElementById('pnNote').value.trim();
+
+  if (!sl || sl <= 0) { toast('Vi phạm BR15: Số lượng thực nhận phải > 0!', 'danger'); return; }
+  if (getKho(khoNhan).dangKhoaKiemKe) { toast(`Kho ${khoNhan} đang bị khóa kiểm kê (BR27)!`, 'danger'); return; }
+  if (khoNguon) {
+    if (khoNguon === khoNhan) { toast('Kho nguồn và Kho đích điều chuyển không được trùng nhau!', 'danger'); return; }
+    if (getKho(khoNguon).dangKhoaKiemKe) { toast(`Kho nguồn ${khoNguon} đang bị khóa kiểm kê (BR27)!`, 'danger'); return; }
+    const srcAvail = getAvailable(khoNguon, maSp);
+    if (sl > srcAvail) { toast(`Vi phạm BR25: Kho nguồn ${khoNguon} chỉ còn khả dụng ${srcAvail} ${maSp}, không đủ điều chuyển ${sl}!`, 'danger'); return; }
+    const srcRec = ensureStockRec(khoNguon, maSp);
+    srcRec.soLuong -= sl;
+    state.theKho.unshift({ thoiGian: nowStr(), maPhieu: ma, loai: 'XUAT_KHO', kho: khoNguon, maSp, thayDoi: -sl, tonSau: srcRec.soLuong, ghiChu: `Điều chuyển sang ${khoNhan}` });
+  }
+
+  const dstRec = ensureStockRec(khoNhan, maSp);
+  dstRec.soLuong += sl;
+  state.theKho.unshift({ thoiGian: nowStr(), maPhieu: ma, loai: 'NHAP_KHO', kho: khoNhan, maSp, thayDoi: +sl, tonSau: dstRec.soLuong, ghiChu: `${lyDo}${khoNguon ? ' từ ' + khoNguon : ''}` });
+  state.phieuNhap.unshift({
+    ma, khoNhan, khoNguon, nguoiNhap: ROLES[state.currentRole].maNv, lyDo, donViGiao: khoNguon || 'Cấp trên / Nội bộ',
+    ngayNhap: nowStr(), ghiChu, trangThai: 'DA_XAC_NHAN', items: [{ maSp, sl, viTri }]
+  });
+  logAudit('UC05', 'INBOUND_CONFIRM', `Xác nhận ${ma}: ${maSp} +${sl} vào ${khoNhan} (${viTri})`);
+  toast(`Đã xác nhận nhập <b>${esc(ma)}</b> (+${sl} ${esc(maSp)}) &amp; ghi Thẻ kho thành công!`, 'success');
+  renderApp();
+}
+
+function printInbound(ma) {
+  const p = state.phieuNhap.find(x => x.ma === ma);
+  if (!p) return;
+  openModal(`Xem trước In — Phiếu Nhập kho ${p.ma}`, `
+    <div class="print-sheet">
+      <div class="print-header">
+        <div><strong>CƠ QUAN / TỔ CHỨC NỘI BỘ</strong><br>Bộ phận Quản lý Kho &amp; Vật tư</div>
+        <div style="text-align:right"><strong>PHIẾU NHẬP KHO NỘI BỘ</strong><br>Mã: <code>${esc(p.ma)}</code><br>Ngày: ${esc(p.ngayNhap)}</div>
+      </div>
+      <p><strong>Kho nhận:</strong> ${esc(getKho(p.khoNhan).ten)} (${esc(p.khoNhan)}) | <strong>Nguồn nhập:</strong> ${esc(p.lyDo)}</p>
+      <p><strong>Ghi chú:</strong> ${esc(p.ghiChu)}</p>
+      <table style="margin-top:10px">
+        <thead><tr><th>Mã VT</th><th>Tên Vật tư</th><th>ĐVT</th><th class="num">SL Thực nhận</th><th>Vị trí Kệ</th></tr></thead>
+        <tbody>${p.items.map(i => `<tr><td><code>${esc(i.maSp)}</code></td><td>${esc(getMat(i.maSp).ten)}</td><td>${esc(getMat(i.maSp).dvt)}</td><td class="num">${i.sl}</td><td>${esc(i.viTri)}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="sig-grid">
+        <div class="sig-box"><strong>Người bàn giao / Nguồn chuyển</strong><div style="margin-top:24px;color:#64748B">(Ký, ghi rõ họ tên)</div></div>
+        <div class="sig-box"><strong>Thủ kho tiếp nhận</strong><div style="margin-top:24px">${esc(getNv(p.nguoiNhap).hoTen)}</div></div>
+      </div>
+    </div>
+  `, `<button class="btn btn-outline" onclick="closeModal()">Đóng</button><button class="btn btn-primary" onclick="window.print()">In Phiếu (Ctrl+P)</button>`);
+}
+
+// ============================================================================
+// VIEW 6: UC06 - QUẢN LÝ XUẤT KHO & BÀN GIAO CẤP PHÁT
+// ============================================================================
+function selectOutboundReq(ma) {
+  state.uc06SelectedId = ma;
+  const req = state.yeuCau.find(y => y.ma === ma);
+  if (req && req.maKhoXuat) state.uc06SelectedKho = req.maKhoXuat;
+  renderApp();
+}
+
+function getIssuableAvailable(req, maKho, maSp, slDuyet) {
+  const onHand = getOnHand(maKho, maSp);
+  const reserved = getReserved(maKho, maSp);
+  const selfReserved = (req && req.maKhoXuat === maKho) ? (slDuyet || 0) : 0;
+  return Math.max(0, onHand - Math.max(0, reserved - selfReserved));
+}
+
+function renderUC06() {
+  const ready = state.yeuCau.filter(y => y.trangThai === 'DA_DUYET' || y.trangThai === 'DANG_XUAT_KHO');
+  const selected = ready.find(y => y.ma === state.uc06SelectedId) || ready[0] || null;
+  if (selected) state.uc06SelectedId = selected.ma;
+  const activeKho = state.uc06SelectedKho || selected?.maKhoXuat || state.kho[0].ma;
+  const khoLocked = getKho(activeKho).dangKhoaKiemKe;
+  const canIssue = accessMode('uc06') === 'rw';
+  const canSignOnly = accessMode('uc06') === 'sign';
+
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">UC06: Quản lý Xuất kho &amp; Bàn giao Cấp phát</h1>
+        <p class="page-subtitle">Owner: Đỗ Duy Đức (TV6) · Kế thừa DA_DUYET (BR22), Giải phóng giữ chỗ &amp; Chống xuất âm (BR21), Chặn khóa kiểm kê (BR23), Cảnh báo tồn thấp</p>
+      </div>
+    </div>
+
+    ${khoLocked ? `<div class="banner banner-danger"><strong>CẢNH BÁO KHÓA KIỂM KÊ (BR23):</strong> Kho <code>${esc(activeKho)}</code> đang trong phiên kiểm kê! Hệ thống chặn xuất kho cho tới khi Quản lý kho chốt phiên tại UC07.</div>` : ''}
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Lệnh Xuất kho từ Yêu cầu Đã duyệt (${ready.length})</div></div>
+        <div class="card-body">
+          ${ready.length ? ready.map(y => `
+            <div onclick="selectOutboundReq('${esc(y.ma)}')" style="padding:10px;border:1px solid ${selected&&selected.ma===y.ma?'#15803D':'var(--border)'};background:${selected&&selected.ma===y.ma?'#F0FDF4':'#fff'};border-radius:8px;margin-bottom:8px;cursor:pointer">
+              <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><code>${esc(y.ma)}</code> ${reqStatusBadge(y)}</div>
+              <div style="font-weight:600;margin-top:3px">${esc(getDept(y.maPb).ten)} ${y.maKhoXuat ? `<span class="badge badge-neutral">Giữ tại ${esc(y.maKhoXuat)}</span>` : ''}</div>
+              <div style="font-size:12px;color:#475569">${y.items.map(i => `${i.maSp}: ${i.slDuyet}`).join(' · ')}</div>
+            </div>
+          `).join('') : `<div class="banner banner-info">Hiện không có phiếu <code>DA_DUYET</code> nào đang chờ xuất kho. Hãy phê duyệt phiếu <code>YCCP-2026-002</code> (hoặc phiếu mới) ở <b>UC04</b>!</div>`}
+
+          ${selected ? `
+            <hr style="border:none;border-top:1px solid var(--border);margin:14px 0">
+            <div class="form-grid" style="align-items:end;margin-bottom:10px">
+              <div style="font-weight:700">Xuất kho theo lệnh <code>${esc(selected.ma)}</code></div>
+              <div class="form-group">
+                <label>Chọn Kho xuất hiện vật</label>
+                <select id="uc06KhoSelect" onchange="state.uc06SelectedKho=this.value;renderApp()">
+                  ${state.kho.map(k => `<option value="${esc(k.ma)}" ${k.ma===activeKho?'selected':''}>${esc(k.ten)} (${esc(k.ma)})</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <table>
+              <thead><tr><th>Mã VT</th><th>Vị trí Kệ</th><th class="num">Khả dụng (${esc(activeKho)})</th><th class="num">SL Duyệt</th><th class="num">SL Thực xuất</th></tr></thead>
+              <tbody>
+                ${selected.items.map((it, idx) => {
+                  const mat = getMat(it.maSp);
+                  const avail = getIssuableAvailable(selected, activeKho, it.maSp, it.slDuyet);
+                  return `
+                    <tr>
+                      <td><code>${esc(it.maSp)}</code></td>
+                      <td><code>${esc(mat.viTri)}</code></td>
+                      <td class="num"><strong>${avail}</strong> ${esc(mat.dvt)}</td>
+                      <td class="num">${it.slDuyet}</td>
+                      <td class="num" style="width:110px"><input id="outQty_${idx}" type="number" min="0" max="${it.slDuyet}" value="${Math.min(it.slDuyet, avail)}"></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+              ${canIssue ? `<button class="btn btn-success" ${khoLocked ? 'disabled' : ''} onclick="openHandoverModal('${esc(selected.ma)}')">Xuất kho &amp; Ký Biên bản Bàn giao</button>` :
+                canSignOnly ? `<span class="badge badge-purple">Chờ Thủ kho lập phiếu để Phòng ban ký nhận</span>` :
+                `<span class="badge badge-info">Chế độ Giám sát (Quản lý kho)</span>`}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Lịch sử Phiếu Xuất kho &amp; Biên bản Bàn giao (${state.phieuXuat.length})</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã PXK / BBBG</th><th>Kho / Đơn vị nhận</th><th>Mặt hàng xuất</th><th>In</th></tr></thead>
+            <tbody>
+              ${state.phieuXuat.map(px => `
+                <tr>
+                  <td><code>${esc(px.ma)}</code><div class="mono" style="font-size:11px;color:#6D28D9">${esc(px.bienBan?.ma || px.lyDo)}</div></td>
+                  <td><strong>${esc(px.maPbNhan || px.maKhoNhan || '-')}</strong><div style="font-size:11.5px;color:#64748B">Từ ${esc(px.khoXuat)} · ${esc(px.nguoiNhan)}</div></td>
+                  <td>${px.items.map(i => `<div><code>${esc(i.maSp)}</code>: <b>-${i.slXuat}</b></div>`).join('')}</td>
+                  <td><button class="btn btn-sm btn-outline" onclick="printOutbound('${esc(px.ma)}')">In PXK/BBBG</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openHandoverModal(reqMa) {
+  const req = state.yeuCau.find(y => y.ma === reqMa);
+  if (!req) return;
+  const maKho = document.getElementById('uc06KhoSelect')?.value || state.uc06SelectedKho || req.maKhoXuat || state.kho[0].ma;
+  if (getKho(maKho).dangKhoaKiemKe) { toast(`Vi phạm BR23: ${maKho} đang khóa kiểm kê!`, 'danger'); return; }
+  const outQtys = [];
+  for (let i = 0; i < req.items.length; i++) {
+    const it = req.items[i];
+    const q = parseInt(document.getElementById(`outQty_${i}`).value, 10);
+    const avail = getIssuableAvailable(req, maKho, it.maSp, it.slDuyet);
+    if (isNaN(q) || q < 0 || q > it.slDuyet) { toast(`Vi phạm BR38: SL xuất ${it.maSp} phải trong 0..${it.slDuyet}!`, 'danger'); return; }
+    if (q > avail) { toast(`Vi phạm BR21 (Chống xuất âm): Khả dụng ${it.maSp} tại ${maKho} chỉ còn ${avail}, không thể xuất ${q}!`, 'danger'); return; }
+    outQtys.push(q);
+  }
+  if (outQtys.every(q => q === 0)) { toast('Tổng số lượng xuất kho phải > 0!', 'danger'); return; }
+  const repName = getNv(req.nguoiYc).hoTen;
+  openModal(`Ký Biên bản Bàn giao 2 bên — ${req.ma}`, `
+    <div class="banner banner-info">Xác nhận xuất từ <code>${esc(maKho)}</code> theo phiếu <code>${esc(req.ma)}</code> cho <strong>${esc(getDept(req.maPb).ten)}</strong>.</div>
+    <div class="form-grid" style="margin-bottom:12px">
+      <div class="form-group"><label>Thủ kho bàn giao</label><input id="bbBenGiao" type="text" value="${esc(ROLES[state.currentRole].hoTen)}" readonly></div>
+      <div class="form-group"><label>Đại diện Phòng ban ký nhận <span class="req">*</span></label><input id="bbBenNhan" type="text" value="${esc(repName)}"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+      <input id="bbConfirmCheck" type="checkbox" checked style="width:auto">
+      <span>Hai bên đã kiểm đếm đủ quy cách &amp; số lượng thực tế bàn giao.</span>
+    </label>
+  `, `<button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+      <button class="btn btn-success" onclick='confirmOutbound("${esc(req.ma)}", ${JSON.stringify(outQtys)}, "${esc(maKho)}")'>Xác nhận Xuất kho &amp; Trừ Tồn</button>`);
+}
+
+function confirmOutbound(reqMa, outQtys, maKho) {
+  if (!document.getElementById('bbConfirmCheck').checked) { toast('Cần xác nhận đã kiểm đếm bàn giao!', 'danger'); return; }
+  const benNhan = document.getElementById('bbBenNhan').value.trim();
+  if (!benNhan) { toast('Vui lòng nhập tên cán bộ nhận bàn giao!', 'danger'); return; }
+
+  const req = state.yeuCau.find(y => y.ma === reqMa);
+  const pxMa = `PXK-2026-${301 + state.phieuXuat.length}`;
+  const bbMa = `BBBG-2026-${301 + state.phieuXuat.length}`;
+  const triggeredAlerts = [];
+
+  req.items.forEach((it, idx) => {
+    const q = outQtys[idx];
+    if (req.maKhoXuat && it.slDuyet > 0) {
+      const resRec = getStockRec(req.maKhoXuat, it.maSp);
+      if (resRec) resRec.giuCho = Math.max(0, resRec.giuCho - it.slDuyet);
+    }
+    if (q > 0) {
+      const rec = ensureStockRec(maKho, it.maSp);
+      rec.soLuong -= q;
+      const after = rec.soLuong;
+      state.theKho.unshift({
+        thoiGian: nowStr(), maPhieu: pxMa, loai: 'XUAT_KHO', kho: maKho, maSp: it.maSp,
+        thayDoi: -q, tonSau: after, ghiChu: `Xuất cấp phát ${req.maPb} (${req.ma})`
+      });
+      const mat = getMat(it.maSp);
+      if (after <= mat.min) triggeredAlerts.push(`${it.maSp} còn ${after}/${mat.min} ${mat.dvt}`);
+    }
+  });
+
+  state.phieuXuat.unshift({
+    ma: pxMa, khoXuat: maKho, nguoiXuat: ROLES[state.currentRole].maNv, maYeuCau: req.ma,
+    maPbNhan: req.maPb, maKhoNhan: null, nguoiNhan: benNhan, lyDo: 'CAP_PHAT_PHONG_BAN', ngayXuat: nowStr(), trangThai: 'DA_XAC_NHAN',
+    bienBan: { ma: bbMa, benGiao: ROLES[state.currentRole].hoTen, benNhan, thoiGian: nowStr() },
+    items: req.items.map((it, idx) => ({ maSp: it.maSp, slDuyet: it.slDuyet, slXuat: outQtys[idx] }))
+  });
+  req.trangThai = 'HOAN_THANH';
+  logAudit('UC06', 'OUTBOUND_HANDOVER', `Xuất ${pxMa} từ ${maKho} + ký ${bbMa} cho ${req.maPb}, giải phóng giữ chỗ & hoàn thành ${req.ma}`);
+  closeModal();
+  toast(`Đã xuất kho <b>${esc(pxMa)}</b> (${esc(maKho)}) &amp; ký biên bản <b>${esc(bbMa)}</b>!`, 'success');
+  if (triggeredAlerts.length) {
+    toast(`<strong>CẢNH BÁO TỒN THẤP ĐỎ (BR06):</strong> ${esc(triggeredAlerts.join('; '))} — Đã đẩy cảnh báo lên Chuông &amp; SMTP!`, 'danger');
+  }
+  renderApp();
+}
+
+function printOutbound(ma) {
+  const px = state.phieuXuat.find(x => x.ma === ma);
+  if (!px) return;
+  const targetLabel = px.maPbNhan ? `${getDept(px.maPbNhan).ten} (${px.maPbNhan})` : `${getKho(px.maKhoNhan).ten} (${px.maKhoNhan})`;
+  openModal(`Xem trước In — Phiếu Xuất kho &amp; Biên bản Bàn giao`, `
+    <div class="print-sheet">
+      <div class="print-header">
+        <div><strong>CƠ QUAN / TỔ CHỨC NỘI BỘ</strong><br>Kho xuất: ${esc(getKho(px.khoXuat).ten)} (${esc(px.khoXuat)})</div>
+        <div style="text-align:right"><strong>PHIẾU XUẤT KHO &amp; BÀN GIAO</strong><br>Mã PXK: <code>${esc(px.ma)}</code><br>Biên bản: <code>${esc(px.bienBan?.ma || px.lyDo)}</code></div>
+      </div>
+      <p><strong>Đơn vị / Kho nhận:</strong> ${esc(targetLabel)} | <strong>Căn cứ:</strong> ${esc(px.maYeuCau || px.lyDo)}</p>
+      <table style="margin-top:10px">
+        <thead><tr><th>Mã VT</th><th>Tên Vật tư</th><th>ĐVT</th><th class="num">SL Duyệt</th><th class="num">SL Thực xuất</th></tr></thead>
+        <tbody>${px.items.map(i => `<tr><td><code>${esc(i.maSp)}</code></td><td>${esc(getMat(i.maSp).ten)}</td><td>${esc(getMat(i.maSp).dvt)}</td><td class="num">${i.slDuyet}</td><td class="num">${i.slXuat}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="sig-grid">
+        <div class="sig-box"><strong>Thủ kho bàn giao</strong><div style="margin-top:22px">${esc(px.bienBan?.benGiao || getNv(px.nguoiXuat).hoTen)}</div></div>
+        <div class="sig-box"><strong>Đại diện Bên nhận ký nhận</strong><div style="margin-top:22px">${esc(px.bienBan?.benNhan || px.nguoiNhan)}</div></div>
+      </div>
+    </div>
+  `, `<button class="btn btn-outline" onclick="closeModal()">Đóng</button><button class="btn btn-primary" onclick="window.print()">In Biên bản (Ctrl+P)</button>`);
+}
+
+// ============================================================================
+// VIEW 7: UC07 - KIỂM KÊ KHO HÀNG & BÁO CÁO X-N-T
+// ============================================================================
+function computeXntRows() {
+  return state.vatTu.map(vt => {
+    const dau = state.tonDauKy[vt.ma] ?? 0;
+    const cuoi = totalStock(vt.ma);
+    const nhap = state.theKho.filter(t => t.maSp === vt.ma && t.thayDoi > 0).reduce((s, t) => s + t.thayDoi, 0);
+    const xuat = state.theKho.filter(t => t.maSp === vt.ma && t.thayDoi < 0).reduce((s, t) => s + Math.abs(t.thayDoi), 0);
+    const dieuChinh = cuoi - (dau + nhap - xuat);
+    return { ma: vt.ma, ten: vt.ten, dvt: vt.dvt, dau, nhap: nhap + Math.max(0, dieuChinh), xuat: xuat + Math.max(0, -dieuChinh), cuoi };
+  });
+}
+
+function renderUC07() {
+  const openSession = state.phienKiemKe.find(p => p.trangThai === 'DANG_KIEM_DEM');
+  const isMgr = accessMode('uc07') === 'rw';
+  const canCount = isMgr || accessMode('uc07') === 'count';
+  const xntRows = computeXntRows();
+
+  // Compute dept allocation totals
+  const deptTotals = state.phongBan.map(pb => {
+    const qty = state.phieuXuat.filter(px => px.maPbNhan === pb.ma).reduce((s, px) => s + px.items.reduce((a, b) => a + b.slXuat, 0), 0);
+    return { ma: pb.ma, ten: pb.ten, qty };
+  });
+  const maxDeptQty = Math.max(1, ...deptTotals.map(d => d.qty));
+
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">UC07: Kiểm kê Kho hàng &amp; Báo cáo Thống kê Tổng hợp</h1>
+        <p class="page-subtitle">Owner: Hồ Hà An Nam (TV7) · Snapshot &amp; Khóa kho (BR26-27), Giải trình &amp; Tự sinh phiếu cân bằng (BR28-29), Cân đối XNT (BR41)</p>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline" onclick="exportXntCsv()">Xuất Excel (.csv)</button>
+        <button class="btn btn-primary" onclick="window.print()">In Báo cáo PDF</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn ${state.uc07Tab==='audit'?'active':''}" onclick="state.uc07Tab='audit';renderApp()">Đợt Kiểm kê Kho ${openSession ? '(ĐANG MỞ)' : ''}</button>
+      <button class="tab-btn ${state.uc07Tab==='xnt'?'active':''}" onclick="state.uc07Tab='xnt';renderApp()">Báo cáo Cân đối Xuất-Nhập-Tồn &amp; Phòng ban</button>
+    </div>
+
+    ${state.uc07Tab === 'audit' ? `
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">${openSession ? `Phiên Kiểm kê Đang mở: <code>${esc(openSession.ma)}</code> — ${esc(getKho(openSession.maKho).ten)}` : 'Khởi tạo Đợt Kiểm kê Mới (Stock Snapshot)'}</div>
+          ${openSession ? `<label style="font-size:12.5px;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" ${state.uc07HideBook?'checked':''} onchange="state.uc07HideBook=this.checked;renderApp()" style="width:auto"> Ẩn cột Sổ sách (Count Sheet mù)</label>` : ''}
+        </div>
+        <div class="card-body">
+          ${!openSession ? `
+            <div class="banner banner-info">Theo BR26 &amp; BR27: Khởi tạo phiên kiểm kê sẽ chụp ảnh tồn kho sổ sách hiện tại và <b>tạm khóa giao dịch Xuất/Nhập</b> của kho đó cho tới khi phê duyệt cân bằng.</div>
+            <div class="form-grid" style="align-items:end;max-width:640px">
+              <div class="form-group"><label>Chọn Kho kiểm kê</label>
+                <select id="auditKhoSelect">${state.kho.map(k => `<option value="${k.ma}">${esc(k.ten)} (${esc(k.ma)})</option>`).join('')}</select>
+              </div>
+              <div class="form-group">
+                <button class="btn btn-primary" ${!isMgr ? 'disabled' : ''} onclick="startInventoryAudit()">Mở Đợt Kiểm kê &amp; Khóa Kho (BR27)</button>
+              </div>
+            </div>
+          ` : `
+            <div class="banner banner-warning"><strong>Kho ${esc(openSession.maKho)} đang bị KHÓA giao dịch (BR27).</strong> Nhập số lượng đếm thực tế. Hệ thống tự tính <code>Chênh lệch = Thực tế - Sổ sách</code>.</div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Mã VT</th><th>Tên Vật tư</th>${state.uc07HideBook ? '' : '<th class="num">SL Sổ sách</th>'}<th class="num">SL Thực tế</th>${state.uc07HideBook ? '' : '<th class="num">Chênh lệch</th>'}<th>Giải trình sai lệch (Bắt buộc nếu ≠ 0 - BR28)</th></tr></thead>
+                <tbody>
+                  ${openSession.items.map(it => {
+                    const mat = getMat(it.maSp);
+                    const actual = state.auditDraftCounts[it.maSp] ?? it.soSach;
+                    const diff = actual - it.soSach;
+                    const reason = state.auditDraftReasons[it.maSp] ?? it.lyDo;
+                    return `
+                      <tr>
+                        <td><code>${esc(it.maSp)}</code></td>
+                        <td>${esc(mat.ten)}</td>
+                        ${state.uc07HideBook ? '' : `<td class="num"><strong>${it.soSach}</strong> ${esc(mat.dvt)}</td>`}
+                        <td class="num" style="width:120px"><input type="number" min="0" ${!canCount?'readonly':''} value="${actual}" oninput="updateAuditCount('${esc(it.maSp)}', this.value)"></td>
+                        ${state.uc07HideBook ? '' : `<td class="num"><span class="badge ${diff===0?'badge-success':diff>0?'badge-warning':'badge-danger'}">${diff>0?'+'+diff:diff}</span></td>`}
+                        <td><input type="text" placeholder="${diff!==0?'Bắt buộc giải trình nguyên nhân...':'Khớp sổ sách'}" value="${esc(reason)}" oninput="state.auditDraftReasons['${esc(it.maSp)}']=this.value"></td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px">
+              ${isMgr ? `<button class="btn btn-success" onclick="finalizeAudit('${esc(openSession.ma)}')">Phê duyệt, Tự sinh Phiếu Cân bằng &amp; Mở khóa Kho (BR29)</button>` : `<span class="badge badge-warning">Chỉ Quản lý kho được duyệt cân bằng tồn kho</span>`}
+            </div>
+          `}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Lịch sử Phiên Kiểm kê Kho (${state.phienKiemKe.length})</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã Phiên</th><th>Kho</th><th>Thời gian</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
+            <tbody>
+              ${state.phienKiemKe.map(p => `
+                <tr><td><code>${esc(p.ma)}</code></td><td><code>${esc(p.maKho)}</code></td><td>${esc(p.ngayBatDau)}</td><td>${statusBadge(p.trangThai)}</td><td>${esc(p.ghiChu)}</td></tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : `
+      <div class="card">
+        <div class="card-header"><div class="card-title">Báo cáo Cân đối Xuất - Nhập - Tồn (BR41: Tồn cuối = Tồn đầu + Nhập - Xuất)</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã VT</th><th>Tên Vật tư</th><th>ĐVT</th><th class="num">Tồn đầu kỳ</th><th class="num">Tổng Nhập</th><th class="num">Tổng Xuất</th><th class="num">Tồn cuối kỳ</th></tr></thead>
+            <tbody>
+              ${xntRows.map(r => `
+                <tr>
+                  <td><code>${esc(r.ma)}</code></td>
+                  <td><strong>${esc(r.ten)}</strong></td>
+                  <td>${esc(r.dvt)}</td>
+                  <td class="num">${r.dau}</td>
+                  <td class="num" style="color:#15803D;font-weight:600">+${r.nhap}</td>
+                  <td class="num" style="color:#B91C1C;font-weight:600">-${r.xuat}</td>
+                  <td class="num"><strong>${r.cuoi}</strong></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Thống kê Cấp phát Vật tư theo Phòng ban</div></div>
+        <div class="card-body">
+          ${deptTotals.map(d => `
+            <div class="bar-row">
+              <div class="bar-label" title="${esc(d.ten)}">${esc(d.ma)} · ${esc(d.ten)}</div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.round((d.qty / maxDeptQty) * 100)}%"></div></div>
+              <div class="bar-val">${d.qty} ĐV</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `}
+  `;
+}
+
+function startInventoryAudit() {
+  const maKho = document.getElementById('auditKhoSelect').value;
+  if (state.phienKiemKe.some(p => p.trangThai === 'DANG_KIEM_DEM' && p.maKho === maKho)) {
+    toast(`Vi phạm BR26: Kho ${maKho} đang có phiên kiểm kê mở!`, 'danger'); return;
+  }
+  const ma = `PKK-2026-${String(state.phienKiemKe.length + 1).padStart(3, '0')}`;
+  const khoObj = getKho(maKho);
+  khoObj.dangKhoaKiemKe = true;
+  state.auditDraftCounts = {};
+  state.auditDraftReasons = {};
+  const items = state.vatTu.map(vt => {
+    const qty = getOnHand(maKho, vt.ma);
+    state.auditDraftCounts[vt.ma] = qty;
+    return { maSp: vt.ma, soSach: qty, thucTe: qty, chenhLech: 0, lyDo: '' };
+  });
+  state.phienKiemKe.unshift({ ma, maKho, nguoiChuTri: ROLES[state.currentRole].maNv, ngayBatDau: nowStr(), ngayKetThuc: null, trangThai: 'DANG_KIEM_DEM', ghiChu: `Chốt Snapshot & Khóa ${maKho}`, items });
+  logAudit('UC07', 'START_AUDIT', `Mở phiên ${ma}, chốt Snapshot & khóa kho ${maKho}`);
+  toast(`Đã mở phiên <b>${esc(ma)}</b> (<code>DANG_KIEM_DEM</code>) và khóa giao dịch kho <b>${esc(maKho)}</b>!`, 'warning');
+  renderApp();
+}
+
+function updateAuditCount(maSp, val) {
+  state.auditDraftCounts[maSp] = Math.max(0, parseInt(val, 10) || 0);
+  renderApp();
+}
+
+function finalizeAudit(maPhien) {
+  const p = state.phienKiemKe.find(x => x.ma === maPhien);
+  if (!p) return;
+  for (const it of p.items) {
+    const actual = state.auditDraftCounts[it.maSp] ?? it.soSach;
+    const diff = actual - it.soSach;
+    const reason = (state.auditDraftReasons[it.maSp] || '').trim();
+    if (diff !== 0 && !reason) {
+      toast(`Vi phạm BR28: Vật tư ${it.maSp} có chênh lệch (${diff}), bắt buộc nhập giải trình!`, 'danger'); return;
+    }
+    it.thucTe = actual;
+    it.chenhLech = diff;
+    it.lyDo = reason;
+  }
+  let adjCount = 0;
+  p.items.forEach(it => {
+    if (it.chenhLech !== 0) {
+      adjCount++;
+      const rec = ensureStockRec(p.maKho, it.maSp);
+      rec.soLuong = it.thucTe;
+      rec.giuCho = Math.min(rec.giuCho, it.thucTe);
+      const isPlus = it.chenhLech > 0;
+      const docCode = `${isPlus ? 'PNK-CB' : 'PXK-CB'}-${p.ma.slice(-3)}`;
+      state.theKho.unshift({
+        thoiGian: nowStr(), maPhieu: docCode, loai: 'DIEU_CHINH_KIEM_KE', kho: p.maKho, maSp: it.maSp,
+        thayDoi: it.chenhLech, tonSau: it.thucTe, ghiChu: `Cân bằng kiểm kê ${p.ma}: ${it.lyDo}`
+      });
+    }
+  });
+  p.trangThai = 'DA_PHE_DUYET';
+  p.ngayKetThuc = nowStr();
+  p.ghiChu = `Đã phê duyệt kiểm kê — Tự sinh ${adjCount} bút toán cân bằng`;
+  getKho(p.maKho).dangKhoaKiemKe = false;
+  logAudit('UC07', 'FINALIZE_AUDIT', `Phê duyệt ${p.ma} (DA_PHE_DUYET), sinh ${adjCount} cân bằng kho, mở khóa ${p.maKho}`);
+  toast(`Đã phê duyệt kiểm kê <b>${esc(p.ma)}</b> (<code>DA_PHE_DUYET</code>), cân bằng ${adjCount} chênh lệch và mở khóa kho <b>${esc(p.maKho)}</b>!`, 'success');
+  renderApp();
+}
+
+function exportXntCsv() {
+  const header = ['Ma VT', 'Ten Vat Tu', 'DVT', 'Ton Dau Ky', 'Tong Nhap', 'Tong Xuat', 'Ton Cuoi Ky'];
+  const rows = computeXntRows().map(r => [r.ma, `"${r.ten}"`, r.dvt, r.dau, r.nhap, r.xuat, r.cuoi].join(','));
+  const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'BaoCao_XNT_KhoNoiBo_G8.csv'; a.click();
+  URL.revokeObjectURL(url);
+  toast('Đã kết xuất file <b>BaoCao_XNT_KhoNoiBo_G8.csv</b>!', 'success');
+}
+
+// ============================================================================
+// VIEW 8: CHẾ ĐỘ PDA QUÉT MÃ VẠCH (390px MOBILE SIMULATOR)
+// ============================================================================
+function renderPDA() {
+  const canOperate = accessMode('pda') === 'rw';
+  const activeKho = state.pdaKho || state.kho[0].ma;
+  return `
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Chế độ PDA Quét mã vạch Hiện trường (Responsive 390px)</h1>
+        <p class="page-subtitle">Đáp ứng NFR10 &amp; Kiến trúc Triển khai cho Thiết bị cầm tay PDA (Android Browser) tại kệ kho</p>
+      </div>
+    </div>
+
+    <div class="pda-frame">
+      <div class="pda-screen">
+        <div class="pda-statusbar">
+          <span>PDA-KHO-01 · 390×844</span>
+          <span>Wi-Fi Nội bộ · TLS 1.3</span>
+        </div>
+        <div class="pda-body">
+          <div class="form-group">
+            <label>Kho thao tác hiện trường</label>
+            <select id="pdaKhoSelect" onchange="state.pdaKho=this.value;renderApp()">
+              ${state.kho.map(k => `<option value="${esc(k.ma)}" ${k.ma===activeKho?'selected':''}>${esc(k.ten)} (${esc(k.ma)})</option>`).join('')}
+            </select>
+          </div>
+
+          <div style="display:flex;gap:6px">
+            <button class="btn pda-touch-btn ${state.pdaMode==='NHAP'?'btn-primary':'btn-outline'}" style="flex:1" onclick="state.pdaMode='NHAP';renderApp()">Nhập (UC05)</button>
+            <button class="btn pda-touch-btn ${state.pdaMode==='XUAT'?'btn-success':'btn-outline'}" style="flex:1" onclick="state.pdaMode='XUAT';renderApp()">Xuất (UC06)</button>
+            <button class="btn pda-touch-btn ${state.pdaMode==='KIEMKE'?'btn-warning':'btn-outline'}" style="flex:1" onclick="state.pdaMode='KIEMKE';renderApp()">Đếm (UC07)</button>
+          </div>
+
+          <div class="form-group">
+            <label>Quét mã Barcode / QR (Phím F2)</label>
+            <div style="display:flex;gap:6px">
+              <input id="barcodeInput" type="text" placeholder="Quét hoặc nhập VT-DELL-OPT..." onkeydown="if(event.key==='Enter'){simulateScan(this.value);this.value='';}">
+              <button class="btn btn-primary" onclick="const inp=document.getElementById('barcodeInput');simulateScan(inp.value);inp.value='';">Quét</button>
+            </div>
+          </div>
+
+          <div class="barcode-svg">
+            <svg width="240" height="38" viewBox="0 0 240 38" aria-label="Barcode minh họa">
+              <rect x="4" y="2" width="3" height="28" fill="#0F172A"/><rect x="10" y="2" width="1" height="28" fill="#0F172A"/>
+              <rect x="14" y="2" width="4" height="28" fill="#0F172A"/><rect x="21" y="2" width="2" height="28" fill="#0F172A"/>
+              <rect x="27" y="2" width="1" height="28" fill="#0F172A"/><rect x="31" y="2" width="5" height="28" fill="#0F172A"/>
+              <rect x="40" y="2" width="2" height="28" fill="#0F172A"/><rect x="46" y="2" width="3" height="28" fill="#0F172A"/>
+              <rect x="53" y="2" width="1" height="28" fill="#0F172A"/><rect x="58" y="2" width="4" height="28" fill="#0F172A"/>
+              <rect x="66" y="2" width="2" height="28" fill="#0F172A"/><rect x="72" y="2" width="3" height="28" fill="#0F172A"/>
+              <rect x="79" y="2" width="1" height="28" fill="#0F172A"/><rect x="84" y="2" width="5" height="28" fill="#0F172A"/>
+              <rect x="94" y="2" width="2" height="28" fill="#0F172A"/><rect x="100" y="2" width="3" height="28" fill="#0F172A"/>
+              <rect x="107" y="2" width="2" height="28" fill="#0F172A"/><rect x="114" y="2" width="4" height="28" fill="#0F172A"/>
+              <rect x="122" y="2" width="1" height="28" fill="#0F172A"/><rect x="128" y="2" width="3" height="28" fill="#0F172A"/>
+              <rect x="135" y="2" width="2" height="28" fill="#0F172A"/><rect x="142" y="2" width="5" height="28" fill="#0F172A"/>
+              <rect x="152" y="2" width="1" height="28" fill="#0F172A"/><rect x="158" y="2" width="3" height="28" fill="#0F172A"/>
+              <rect x="166" y="2" width="2" height="28" fill="#0F172A"/><rect x="172" y="2" width="4" height="28" fill="#0F172A"/>
+              <rect x="180" y="2" width="2" height="28" fill="#0F172A"/><rect x="187" y="2" width="3" height="28" fill="#0F172A"/>
+              <rect x="195" y="2" width="1" height="28" fill="#0F172A"/><rect x="200" y="2" width="4" height="28" fill="#0F172A"/>
+              <rect x="208" y="2" width="2" height="28" fill="#0F172A"/><rect x="215" y="2" width="3" height="28" fill="#0F172A"/>
+              <rect x="223" y="2" width="2" height="28" fill="#0F172A"/><rect x="230" y="2" width="4" height="28" fill="#0F172A"/>
+            </svg>
+            <div style="font-size:11px;color:#475569;margin-top:2px">Bấm nhanh để giả lập tia quét PDA:</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px">
+              <button class="btn btn-sm btn-outline" onclick="simulateScan('VT-DELL-OPT')">VT-DELL-OPT</button>
+              <button class="btn btn-sm btn-outline" onclick="simulateScan('VT-MUC-IN')">VT-MUC-IN</button>
+              <button class="btn btn-sm btn-outline" onclick="simulateScan('VT-GIAY-A4')">VT-GIAY-A4</button>
+            </div>
+          </div>
+
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px;flex:1;overflow-y:auto">
+            <div style="font-weight:700;font-size:12.5px;margin-bottom:6px">Danh sách đã quét (${state.pdaLog.length})</div>
+            ${state.pdaLog.length ? state.pdaLog.map(item => `
+              <div style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+                <div><code>${esc(item.ma)}</code> · <b>${esc(item.mode)}</b><div style="font-size:11px;color:#64748B">${esc(item.ten)} (${esc(item.viTri)})</div></div>
+                <span class="badge badge-success">x${item.qty}</span>
+              </div>
+            `).join('') : '<div style="font-size:12px;color:#64748B">Chưa có mã nào được quét trong phiên.</div>'}
+          </div>
+
+          <button class="btn btn-primary pda-touch-btn" ${!canOperate || !state.pdaLog.length ? 'disabled' : ''} onclick="applyPdaBatch()">Đồng bộ vào ${esc(activeKho)}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function simulateScan(rawCode) {
+  const code = (rawCode || '').trim().toUpperCase();
+  const mat = state.vatTu.find(v => v.ma === code);
+  if (!mat) { toast(`Không nhận diện được mã vật tư "${esc(code)}"!`, 'danger'); return; }
+  const existing = state.pdaLog.find(x => x.ma === mat.ma && x.mode === state.pdaMode);
+  if (existing) existing.qty += 1;
+  else state.pdaLog.unshift({ ma: mat.ma, ten: mat.ten, viTri: mat.viTri, mode: state.pdaMode, qty: 1 });
+  toast(`PDA BEEP: Đã quét <b>${esc(mat.ma)}</b> (${esc(mat.viTri)})`, 'success');
+  renderApp();
+}
+
+function applyPdaBatch() {
+  const maKho = state.pdaKho || state.kho[0].ma;
+  if (getKho(maKho).dangKhoaKiemKe && state.pdaMode !== 'KIEMKE') {
+    toast(`Kho ${maKho} đang bị khóa kiểm kê (BR27)!`, 'danger'); return;
+  }
+  state.pdaLog.forEach(item => {
+    if (item.mode === 'NHAP') {
+      const rec = ensureStockRec(maKho, item.ma);
+      rec.soLuong += item.qty;
+      state.theKho.unshift({ thoiGian: nowStr(), maPhieu: 'PDA-NHAP', loai: 'NHAP_KHO', kho: maKho, maSp: item.ma, thayDoi: +item.qty, tonSau: rec.soLuong, ghiChu: 'Quét PDA nhập nhanh' });
+    } else if (item.mode === 'XUAT') {
+      const avail = getAvailable(maKho, item.ma);
+      const take = Math.min(avail, item.qty);
+      if (take > 0) {
+        const rec = ensureStockRec(maKho, item.ma);
+        rec.soLuong -= take;
+        state.theKho.unshift({ thoiGian: nowStr(), maPhieu: 'PDA-XUAT', loai: 'XUAT_KHO', kho: maKho, maSp: item.ma, thayDoi: -take, tonSau: rec.soLuong, ghiChu: 'Quét PDA xuất soạn hàng' });
+      }
+    } else if (item.mode === 'KIEMKE') {
+      state.auditDraftCounts[item.ma] = item.qty;
+    }
+  });
+  logAudit('PDA', 'PDA_SYNC', `Đồng bộ ${state.pdaLog.length} dòng quét mã vạch từ PDA vào ${maKho}`);
+  state.pdaLog = [];
+  toast(`Đã đồng bộ dữ liệu quét mã vạch PDA lên ${esc(maKho)} thành công!`, 'success');
+  renderApp();
+}
+
+// ============================================================================
+// MODAL & KEYBOARD SHORTCUTS (NFR10)
+// ============================================================================
+function openModal(title, bodyHtml, footHtml) {
+  document.getElementById('modalTitle').innerHTML = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalFoot').innerHTML = footHtml;
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modalBackdrop').classList.remove('open');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if (e.altKey && e.key >= '1' && e.key <= '9') {
+    e.preventDefault();
+    const item = NAV_ITEMS[parseInt(e.key, 10) - 1];
+    if (item) navigate(item.id);
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (hasAccess('uc02')) {
+      navigate('uc02');
+      setTimeout(() => document.getElementById('globalSearchInput')?.focus(), 50);
+    }
+  }
+  if (e.key === 'F2') {
+    e.preventDefault();
+    if (hasAccess('pda')) {
+      navigate('pda');
+      setTimeout(() => document.getElementById('barcodeInput')?.focus(), 50);
+    }
+  }
+});
+
+// ============================================================================
+// MAIN RENDER LOOP
+// ============================================================================
+function renderApp() {
+  renderTopbar();
+  renderSidebar();
+  const main = document.getElementById('mainView');
+  const map = {
+    dashboard: renderDashboard,
+    uc01: renderUC01,
+    uc02: renderUC02,
+    uc03: renderUC03,
+    uc04: renderUC04,
+    uc05: renderUC05,
+    uc06: renderUC06,
+    uc07: renderUC07,
+    pda: renderPDA
+  };
+  main.innerHTML = (map[state.activeView] || renderDashboard)();
+  if (state.activeView === 'uc03') checkQuotaPreview();
+}
+
+renderApp();
+</script>
+</body>
+</html>

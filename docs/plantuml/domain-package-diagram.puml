@@ -1,0 +1,144 @@
+@startuml domain-package-diagram
+!theme plain
+top to bottom direction
+skinparam packageStyle folder
+skinparam linetype polyline
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam TitleFontSize 15
+skinparam TitleFontStyle bold
+skinparam PackageFontSize 12
+skinparam PackageFontStyle bold
+skinparam ClassFontSize 11
+skinparam ArrowColor #1A1A1A
+skinparam ArrowFontSize 10
+skinparam Nodesep 28
+skinparam Ranksep 55
+hide empty members
+hide circle
+
+title Sơ đồ Gói Phân mảnh Mô hình Lĩnh vực (Domain Package Diagram - UML 2.5)\nHệ thống Quản lý Vật tư và Kho hàng Nội bộ Tổ chức (IT3120 - Nhóm 8)
+
+package "com.warehouse.domain (Problem Domain Layer — 04 Gói con, 23 Lớp, 09 Enum)" as dom_root #FAFAFA {
+
+    ' =========================================================
+    ' TẦNG TRÊN: MIỀN NGHIỆP VỤ KHO VẬN & KIỂM KÊ
+    ' =========================================================
+    package "com.warehouse.domain.inventory\n<<Subdomain: Kho bãi, Tồn kho, Nhập/Xuất & Kiểm kê>>" as pkg_inv #E3F2FD {
+        class Kho <<entity>>
+        class ViTriKho <<entity>>
+        class TonKho <<entity>>
+        class CanhBaoTonKho <<entity>>
+        class TheKho <<entity>>
+        abstract class PhieuKho <<entity>>
+        class PhieuNhapKho <<entity>>
+        class MucNhap <<entity>>
+        class PhieuXuatKho <<entity>>
+        class MucXuat <<entity>>
+        class BienBanBanGiao <<entity>>
+        class PhienKiemKe <<entity>>
+        class MucKiemKe <<entity>>
+
+        enum LyDoNhap <<enumeration>>
+        enum LyDoXuat <<enumeration>>
+        enum TrangThaiPhieu <<enumeration>>
+        enum TrangThaiKiemKe <<enumeration>>
+        enum LoaiPhatSinh <<enumeration>>
+        enum MucDoUuTien <<enumeration>>
+
+        PhieuNhapKho -up-|> PhieuKho
+        PhieuXuatKho -up-|> PhieuKho
+
+        ' Neo bố cục 4 hàng gọn gàng trong gói inventory
+        Kho -[hidden]right- ViTriKho
+        ViTriKho -[hidden]right- TonKho
+        TonKho -[hidden]right- CanhBaoTonKho
+        CanhBaoTonKho -[hidden]right- TheKho
+
+        Kho -[hidden]down- PhieuKho
+        TonKho -[hidden]down- PhienKiemKe
+        TheKho -[hidden]down- BienBanBanGiao
+
+        PhieuKho -[hidden]down- PhieuNhapKho
+        PhieuNhapKho -[hidden]right- MucNhap
+        MucNhap -[hidden]right- PhieuXuatKho
+        PhieuXuatKho -[hidden]right- MucXuat
+        PhienKiemKe -[hidden]down- MucKiemKe
+
+        PhieuNhapKho -[hidden]down- LyDoNhap
+        LyDoNhap -[hidden]right- LyDoXuat
+        LyDoXuat -[hidden]right- TrangThaiPhieu
+        TrangThaiPhieu -[hidden]right- TrangThaiKiemKe
+        TrangThaiKiemKe -[hidden]right- LoaiPhatSinh
+        LoaiPhatSinh -[hidden]right- MucDoUuTien
+    }
+
+    ' =========================================================
+    ' TẦNG GIỮA: MIỀN YÊU CẦU & CẤP PHÁT NỘI BỘ
+    ' =========================================================
+    package "com.warehouse.domain.allocation\n<<Subdomain: Yêu cầu & Phê duyệt Cấp phát>>" as pkg_alloc #E8F5E9 {
+        class YeuCauCapPhat <<entity>>
+        class ChiTietYeuCau <<entity>>
+        enum TrangThaiYeuCau <<enumeration>>
+
+        YeuCauCapPhat -[hidden]right- ChiTietYeuCau
+        ChiTietYeuCau -[hidden]right- TrangThaiYeuCau
+    }
+
+    ' =========================================================
+    ' TẦNG LÕI DƯỚI: MIỀN ĐỊNH DANH & MIỀN VẬT TƯ (ĐỘC LẬP)
+    ' =========================================================
+    package "com.warehouse.domain.identity\n<<Core: Tổ chức, Nhân sự & Phân quyền RBAC>>" as pkg_id #F3E5F5 {
+        class PhongBan <<entity>>
+        class NhanVien <<entity>>
+        class TaiKhoan <<entity>>
+        class VaiTro <<entity>>
+        class Quyen <<entity>>
+        class NhatKyKiemToan <<entity>>
+        enum TrangThaiTaiKhoan <<enumeration>>
+
+        PhongBan -[hidden]right- NhanVien
+        NhanVien -[hidden]right- TaiKhoan
+        TaiKhoan -[hidden]right- TrangThaiTaiKhoan
+        PhongBan -[hidden]down- VaiTro
+        VaiTro -[hidden]right- Quyen
+        Quyen -[hidden]right- NhatKyKiemToan
+    }
+
+    package "com.warehouse.domain.material\n<<Core: Danh mục & Hồ sơ Vật tư>>" as pkg_mat #FFFDE7 {
+        class DanhMuc <<entity>>
+        class VatTu <<entity>>
+        enum TrangThaiVT <<enumeration>>
+
+        DanhMuc -[hidden]right- VatTu
+        VatTu -[hidden]down- TrangThaiVT
+    }
+}
+
+' Ép bố cục phân tầng DAG thẳng đứng: inventory ở trên cùng, allocation ở giữa, identity & material ở dưới cùng
+TrangThaiPhieu -[hidden]down- YeuCauCapPhat
+LyDoNhap -[hidden]down- PhongBan
+MucDoUuTien -[hidden]down- DanhMuc
+YeuCauCapPhat -[hidden]down- NhanVien
+TrangThaiYeuCau -[hidden]down- VatTu
+pkg_id -[hidden]right- pkg_mat
+
+' =========================================================
+' QUAN HỆ PHỤ THUỘC KHÔNG CHU TRÌNH (DAG) <<import>> / <<access>>
+' =========================================================
+pkg_inv ..> pkg_alloc : <<access>>\n(căn cứ xuất kho)
+pkg_inv ..> pkg_id : <<access>>\n(nhân sự, phòng ban)
+pkg_inv ..> pkg_mat : <<import>>\n(vật tư kho vận)
+
+pkg_alloc ..> pkg_id : <<import>>\n(phòng ban, nhân viên)
+pkg_alloc ..> pkg_mat : <<import>>\n(vật tư yêu cầu)
+
+legend bottom left
+  **Quy ước Phân mảnh & Đồ thị Phụ thuộc Không chu trình (DAG):**
+  • **Bậc 0 (Gói lõi độc lập):** <b>domain.material</b> (2 lớp, 1 enum) & <b>domain.identity</b> (6 lớp, 1 enum) — không phụ thuộc gói khác.
+  • **Bậc 1 (Điều phối cấp phát):** <b>domain.allocation</b> (2 lớp, 1 enum) — <i>«import»</i> <b>identity</b> và <b>material</b>.
+  • **Bậc 2 (Vận hành kho):** <b>domain.inventory</b> (13 lớp gồm <i>PhieuKho</i> abstract, 6 enum) — <i>«import»</i> <b>material</b>, <i>«access»</i> <b>identity</b> & <b>allocation</b>.
+  • **Tổng hợp:** 04 gói miền con | 23 lớp lĩnh vực (22 thực thể cụ thể + 1 lớp trừu tượng <i>PhieuKho</i>) + 09 Enum | Ánh xạ 24 bảng 3NF PostgreSQL 16.
+endlegend
+
+@enduml
