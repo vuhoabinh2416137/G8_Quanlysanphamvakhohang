@@ -76,7 +76,22 @@
 
 ---
 
-## 5. Lộ trình Chuyển tiếp sang Giai đoạn Lập trình (Coding Phase)
+## 5. Tài khoản Demo & Chạy nhanh
+
+Mật khẩu mặc định cho tất cả 07 tài khoản mẫu trong `seed-data.sql` / `seed-h2.sql` là **`Wms@2026`** (BCrypt cost 10):
+
+- `admin` (`ROLE_ADMIN`) — Quản trị hệ thống
+- `hieupd.qlk` (`ROLE_WAREHOUSE_MGR`) — Quản lý kho
+- `hieulc.kt` (`ROLE_DEPT_STAFF`) — Đại diện Phòng Kỹ thuật
+- `ducdd.kho` (`ROLE_WAREHOUSE_STAFF`) — Thủ kho Trung tâm
+- `ducanh.kho` (`ROLE_WAREHOUSE_STAFF`, `bat_buoc_doi_mk = TRUE`) — Kiểm thử luồng bắt buộc đổi mật khẩu lần đầu
+
+Chạy chế độ Demo không cần PostgreSQL (H2 in-memory + Web SPA tại `http://localhost:8080`):
+`mvn -B -o -f backend/pom.xml -Dmaven.repo.local=.m2 spring-boot:run -Dspring-boot.run.profiles=demo`
+
+---
+
+## 6. Lộ trình Chuyển tiếp sang Giai đoạn Lập trình (Coding Phase)
 
 1. **Giai đoạn 1 — Khởi tạo Hạ tầng & CSDL:** Chạy PostgreSQL 16 (port `5432`) theo [database/README.md](database/README.md), nạp [database/schema.sql](database/schema.sql) và [database/seed-data.sql](database/seed-data.sql).
 2. **Giai đoạn 2 — Khởi tạo Backend Core (`backend/`):** Dựng project Maven Spring Boot 3 / Java 17 theo kiến trúc 5 tầng trong [backend/README.md](backend/README.md), cấu hình Spring Security (JWT + BCrypt) và `AbstractDAM<T, ID>`.

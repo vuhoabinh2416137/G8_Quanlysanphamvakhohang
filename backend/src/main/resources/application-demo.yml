@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:warehouse_db;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema-h2.sql
+      data-locations: classpath:db/seed-h2.sql
+      encoding: UTF-8
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+wms:
+  mail:
+    enabled: ${WMS_MAIL_ENABLED:false}

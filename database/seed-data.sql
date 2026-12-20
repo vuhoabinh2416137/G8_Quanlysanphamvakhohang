@@ -22,15 +22,15 @@ INSERT INTO nhan_vien (ma_nv, ho_ten, cccd, email, dien_thoai, chuc_vu, ma_phong
 ('NV006', 'Đỗ Duy Đức', '001098000006', 'ducdd.kho@organization.vn', '0911000006', 'Thủ kho Trung tâm', 'PB-KHOVAN', 'DANG_LAM_VIEC'),
 ('NV007', 'Hồ Hà An Nam', '001098000007', 'namhha.qa@organization.vn', '0911000007', 'QA Lead & Kiểm toán kho', 'PB-TC', 'DANG_LAM_VIEC');
 
--- 3. Tài khoản đăng nhập (BCrypt Hash; tài khoản ducanh.kho mới cấp bắt buộc đổi MK lần đầu)
+-- 3. Tài khoản đăng nhập (BCrypt Hash của mật khẩu demo Wms@2026; tài khoản ducanh.kho mới cấp bắt buộc đổi MK lần đầu)
 INSERT INTO tai_khoan (ten_dang_nhap, mat_khau_hash, ma_nv, so_lan_sai, bat_buoc_doi_mk, trang_thai) VALUES
-('admin', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'NV001', 0, FALSE, 'HOAT_DONG'),
-('hieulc.kt', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'NV002', 0, FALSE, 'HOAT_DONG'),
-('hieupd.qlk', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'NV003', 0, FALSE, 'HOAT_DONG'),
-('ngannt.dm', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'NV004', 0, FALSE, 'HOAT_DONG'),
-('ducanh.kho', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'NV005', 0, TRUE, 'HOAT_DONG'),
-('ducdd.kho', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'NV006', 0, FALSE, 'HOAT_DONG'),
-('namhha.qa', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'NV007', 0, FALSE, 'HOAT_DONG');
+('admin', '$2a$10$Vet6mEJ6hRjANoLh9vrLbegKMJUOKIqU5Vk0gg8OVH8Huuj39tdja', 'NV001', 0, FALSE, 'HOAT_DONG'),
+('hieulc.kt', '$2a$10$Vet6mEJ6hRjANoLh9vrLbegKMJUOKIqU5Vk0gg8OVH8Huuj39tdja', 'NV002', 0, FALSE, 'HOAT_DONG'),
+('hieupd.qlk', '$2a$10$Vet6mEJ6hRjANoLh9vrLbegKMJUOKIqU5Vk0gg8OVH8Huuj39tdja', 'NV003', 0, FALSE, 'HOAT_DONG'),
+('ngannt.dm', '$2a$10$Vet6mEJ6hRjANoLh9vrLbegKMJUOKIqU5Vk0gg8OVH8Huuj39tdja', 'NV004', 0, FALSE, 'HOAT_DONG'),
+('ducanh.kho', '$2a$10$Vet6mEJ6hRjANoLh9vrLbegKMJUOKIqU5Vk0gg8OVH8Huuj39tdja', 'NV005', 0, TRUE, 'HOAT_DONG'),
+('ducdd.kho', '$2a$10$Vet6mEJ6hRjANoLh9vrLbegKMJUOKIqU5Vk0gg8OVH8Huuj39tdja', 'NV006', 0, FALSE, 'HOAT_DONG'),
+('namhha.qa', '$2a$10$Vet6mEJ6hRjANoLh9vrLbegKMJUOKIqU5Vk0gg8OVH8Huuj39tdja', 'NV007', 0, FALSE, 'HOAT_DONG');
 
 -- 4. Vai trò RBAC chuẩn (04 vai trò)
 INSERT INTO vai_tro (ma_vai_tro, ten_vai_tro, mo_ta) VALUES

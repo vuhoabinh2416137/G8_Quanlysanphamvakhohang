@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G8 Internal WMS — Hệ thống Quản lý Vật tư &amp; Kho hàng Nội bộ</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <!-- Toast notification stack -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Modal host -->
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- LOGIN VIEW -->
+  <section id="login-view" class="login-view">
+    <div class="login-container">
+      <div class="login-brand-panel">
+        <div class="login-brand-top">
+          <div class="brand-badge">G8</div>
+          <div>
+            <div class="login-brand-title">G8 Internal WMS</div>
+            <div class="login-brand-sub">IT3120 · HUST SoICT · Kho nội bộ Tổ chức</div>
+          </div>
+        </div>
+        <h1 class="login-headline">Quản lý Vật tư, Cấp phát &amp; Kiểm kê Kho Nội bộ</h1>
+        <p class="login-desc">
+          Hệ thống 5 tầng chuẩn OOSAD tích hợp phân quyền RBAC 4 vai trò,
+          giữ chỗ tồn kho ACID, biên bản bàn giao hai bên (BBBG) và đối soát Xuất-Nhập-Tồn.
+        </p>
+        <ul class="login-highlights">
+          <li><strong>7 Ca sử dụng cốt lõi:</strong> UC01 Quản trị &amp; RBAC đến UC07 Kiểm kê &amp; XNT</li>
+          <li><strong>Định danh thống nhất:</strong> Vật tư (<code>ma_vt</code>), Chứng từ <code>YC-</code>, <code>PNK-</code>, <code>PXK-</code>, <code>BBBG-</code>, <code>PKK-</code>, <code>PCB-</code></li>
+          <li><strong>Đa thiết bị:</strong> Không gian làm việc Desktop (&ge;1280px) &amp; Chế độ PDA Barcode (&ge;360px)</li>
+        </ul>
+        <div id="api-health-pill" class="health-pill health-checking">
+          <span class="health-dot"></span>
+          <span id="api-health-text">Đang kiểm tra kết nối máy chủ API...</span>
+        </div>
+      </div>
+
+      <div class="login-form-panel">
+        <div class="login-card-header">
+          <h2>Đăng nhập Hệ thống</h2>
+          <p>Sử dụng tài khoản nội bộ được cấp phát để truy cập phân hệ theo vai trò.</p>
+        </div>
+
+        <form id="login-form" class="login-form" autocomplete="on">
+          <div class="form-group">
+            <label for="login-username">Tên đăng nhập</label>
+            <input id="login-username" name="tenDangNhap" type="text" class="form-control" placeholder="Ví dụ: admin, hieupd.qlk..." required autofocus>
+          </div>
+          <div class="form-group">
+            <label for="login-password">Mật khẩu</label>
+            <div class="password-input-wrap">
+              <input id="login-password" name="matKhau" type="password" class="form-control" placeholder="Nhập mật khẩu" required>
+              <button type="button" id="toggle-login-pw" class="btn-icon-inline" title="Hiện / Ẩn mật khẩu">Hiện</button>
+            </div>
+          </div>
+          <div id="login-error" class="alert-inline alert-danger hidden"></div>
+          <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block btn-lg">
+            Đăng nhập
+          </button>
+        </form>
+
+        <div class="demo-accounts-box">
+          <div class="demo-accounts-head">
+            <span>Tài khoản kiểm thử nhanh</span>
+            <span class="mono">Mật khẩu: <strong>Wms@2026</strong></span>
+          </div>
+          <div class="demo-chips">
+            <button type="button" class="demo-chip" data-user="admin" data-pass="Wms@2026">
+              <span class="chip-user">admin</span>
+              <span class="chip-role">Quản trị (ADMIN)</span>
+            </button>
+            <button type="button" class="demo-chip" data-user="hieupd.qlk" data-pass="Wms@2026">
+              <span class="chip-user">hieupd.qlk</span>
+              <span class="chip-role">Quản lý kho (QLK)</span>
+            </button>
+            <button type="button" class="demo-chip" data-user="hieulc.kt" data-pass="Wms@2026">
+              <span class="chip-user">hieulc.kt</span>
+              <span class="chip-role">Phòng ban (KT)</span>
+            </button>
+            <button type="button" class="demo-chip" data-user="ducdd.kho" data-pass="Wms@2026">
+              <span class="chip-user">ducdd.kho</span>
+              <span class="chip-role">Thủ kho (KHO)</span>
+            </button>
+          </div>
+          <div class="demo-note">
+            Mẹo: Tài khoản <code>ducanh.kho</code> (<code>Wms@2026</code>) có cờ <code>bat_buoc_doi_mk = true</code> để kiểm thử luồng bắt buộc đổi mật khẩu lần đầu (BR40).
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Điều hướng phân hệ">
+      <div class="sidebar-header">
+        <div class="brand-badge sm">G8</div>
+        <div class="sidebar-brand-text">
+          <div class="sidebar-title">G8 Internal WMS</div>
+          <div class="sidebar-subtitle">Kho Nội bộ Tổ chức</div>
+        </div>
+        <button type="button" id="btn-sidebar-close" class="btn-icon-ghost mobile-only" title="Đóng menu">&times;</button>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-meta">
+          <span class="meta-label">Phiên bản</span>
+          <span class="mono">v1.0.0 · 7-Chain</span>
+        </div>
+        <div class="sidebar-meta">
+          <span class="meta-label">Phím tắt</span>
+          <span><kbd>Alt+P</kbd> PDA · <kbd>/</kbd> Tìm</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header id="topbar" class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="btn-sidebar-toggle" class="btn-icon-ghost" title="Mở / Thu gọn menu" aria-label="Menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div>
+            <div id="topbar-title" class="topbar-title">Tổng quan hệ thống</div>
+            <div id="topbar-breadcrumb" class="topbar-breadcrumb">G8 WMS / Tổng quan</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" id="btn-pda-toggle" class="btn btn-outline btn-sm" title="Chuyển chế độ PDA Barcode (>= 360px)">
+            <span class="btn-icon-svg" id="pda-toggle-icon"></span>
+            <span id="pda-toggle-label">Chế độ PDA</span>
+          </button>
+
+          <div class="topbar-dropdown-wrap">
+            <button type="button" id="btn-notifications" class="btn-icon-bell" title="Cảnh báo tồn kho &amp; Chờ duyệt">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span id="notification-badge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notification-popover" class="dropdown-menu dropdown-notif hidden">
+              <div class="dropdown-header">
+                <span>Thông báo vận hành</span>
+                <button type="button" id="btn-refresh-notif" class="btn-link-sm">Làm mới</button>
+              </div>
+              <div id="notification-list" class="notif-list">
+                <div class="empty-mini">Đang tải thông báo...</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="topbar-dropdown-wrap">
+            <button type="button" id="btn-user-menu" class="user-menu-btn">
+              <span id="user-avatar" class="user-avatar">NV</span>
+              <span class="user-menu-info">
+                <span id="user-fullname" class="user-fullname">Người dùng</span>
+                <span id="user-role-label" class="user-role-label">...</span>
+              </span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div id="user-dropdown" class="dropdown-menu hidden">
+              <div class="user-dropdown-meta">
+                <div id="user-dd-name" class="fw-600">...</div>
+                <div id="user-dd-sub" class="text-muted text-xs">...</div>
+                <div id="user-dd-roles" class="mt-6"></div>
+              </div>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="btn-open-change-pw" class="dropdown-item">Đổi mật khẩu</button>
+              <button type="button" id="btn-logout" class="dropdown-item text-danger">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" class="main-content"></main>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/pages-core.js"></script>
+  <script src="/js/pages-ops.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

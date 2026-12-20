@@ -87,3 +87,9 @@ SELECT ma_kho, ma_vt, ky_bao_cao, tong_ton_dau, tong_nhap, tong_xuat, tong_ton_c
 FROM v_bao_cao_xnt
 ORDER BY ma_kho, ma_vt, ky_bao_cao;
 ```
+
+---
+
+## 4. Thông tin đăng nhập Demo (`seed-data.sql`)
+
+Tất cả 07 tài khoản mẫu (`admin`, `hieulc.kt`, `hieupd.qlk`, `ngannt.dm`, `ducanh.kho`, `ducdd.kho`, `namhha.qa`) đều sử dụng mật khẩu mẫu **`Wms@2026`** (đã băm BCrypt cost 10). Riêng tài khoản `ducanh.kho` có `bat_buoc_doi_mk = TRUE` để kiểm thử kịch bản bắt buộc đổi mật khẩu khi đăng nhập lần đầu.
