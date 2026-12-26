@@ -218,6 +218,56 @@ public final class DanhMucDtos {
         }
     }
 
+    public static class WarehouseRequest {
+        private String maKho;
+        @NotBlank(message = "Tên kho không được để trống")
+        private String tenKho;
+        @NotBlank(message = "Địa chỉ kho không được để trống")
+        private String diaChi;
+        private String soDienThoai;
+        private String maQuanLy;
+
+        public String getMaKho() {
+            return maKho;
+        }
+
+        public void setMaKho(String maKho) {
+            this.maKho = maKho;
+        }
+
+        public String getTenKho() {
+            return tenKho;
+        }
+
+        public void setTenKho(String tenKho) {
+            this.tenKho = tenKho;
+        }
+
+        public String getDiaChi() {
+            return diaChi;
+        }
+
+        public void setDiaChi(String diaChi) {
+            this.diaChi = diaChi;
+        }
+
+        public String getSoDienThoai() {
+            return soDienThoai;
+        }
+
+        public void setSoDienThoai(String soDienThoai) {
+            this.soDienThoai = soDienThoai;
+        }
+
+        public String getMaQuanLy() {
+            return maQuanLy;
+        }
+
+        public void setMaQuanLy(String maQuanLy) {
+            this.maQuanLy = maQuanLy;
+        }
+    }
+
     public static class LocationRequest {
         @NotBlank(message = "Mã vị trí không được để trống")
         private String maViTri;

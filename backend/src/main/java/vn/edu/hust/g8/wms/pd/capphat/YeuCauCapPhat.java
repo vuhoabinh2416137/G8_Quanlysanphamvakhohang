@@ -12,6 +12,8 @@ public class YeuCauCapPhat {
     private String tenPhongBan;
     private String maNvYeuCau;
     private String tenNvYeuCau;
+    private String maKhoDuyet;
+    private String canhBaoHanMuc;
     private LocalDateTime ngayYeuCau;
     private LocalDate ngayMongMuonNhan;
     private String mucDichSuDung;
@@ -61,6 +63,22 @@ public class YeuCauCapPhat {
 
     public void setTenNvYeuCau(String tenNvYeuCau) {
         this.tenNvYeuCau = tenNvYeuCau;
+    }
+
+    public String getMaKhoDuyet() {
+        return maKhoDuyet;
+    }
+
+    public void setMaKhoDuyet(String maKhoDuyet) {
+        this.maKhoDuyet = maKhoDuyet;
+    }
+
+    public String getCanhBaoHanMuc() {
+        return canhBaoHanMuc;
+    }
+
+    public void setCanhBaoHanMuc(String canhBaoHanMuc) {
+        this.canhBaoHanMuc = canhBaoHanMuc;
     }
 
     public LocalDateTime getNgayYeuCau() {

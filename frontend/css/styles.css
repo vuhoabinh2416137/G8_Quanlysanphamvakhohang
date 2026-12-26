@@ -798,6 +798,20 @@ textarea.form-control { min-height: 72px; resize: vertical; }
   gap: 8px;
   max-width: 380px;
 }
+
+@media print {
+  .sidebar, .topbar, .toast-container, .modal-footer, .page-actions, .filter-bar {
+    display: none !important;
+  }
+  .main-content {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .card {
+    box-shadow: none !important;
+    border-color: #999 !important;
+  }
+}
 .toast {
   background: var(--surface);
   border: 1px solid var(--border);

@@ -51,6 +51,21 @@ public class VaiTroDAM extends AbstractDAM<VaiTro, String> {
         return executeUpdate("DELETE FROM vai_tro WHERE ma_vai_tro = ?", entity.getMaVaiTro()) > 0;
     }
 
+    public void replacePermissions(String maVaiTro, List<String> permissionCodes) {
+        executeUpdate("DELETE FROM vai_tro_quyen WHERE ma_vai_tro = ?", maVaiTro);
+        if (permissionCodes != null) {
+            for (String code : permissionCodes) {
+                if (code != null && !code.isBlank()) {
+                    executeUpdate(
+                            "INSERT INTO vai_tro_quyen (ma_vai_tro, ma_quyen) VALUES (?, ?)",
+                            maVaiTro,
+                            code.trim()
+                    );
+                }
+            }
+        }
+    }
+
     @Override
     protected VaiTro createEntity(ResultSet rs) throws SQLException {
         return new VaiTro(

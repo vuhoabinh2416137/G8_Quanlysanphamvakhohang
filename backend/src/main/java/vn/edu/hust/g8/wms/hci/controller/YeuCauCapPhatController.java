@@ -28,6 +28,7 @@ public class YeuCauCapPhatController {
     }
 
     @GetMapping("/requests")
+    @PreAuthorize("hasAnyRole('DEPT_STAFF','WAREHOUSE_MGR','WAREHOUSE_STAFF')")
     public ApiResponse<List<YeuCauCapPhat>> listRequests(
             @RequestParam(required = false) String trangThai,
             @RequestParam(required = false) String maPhongBan
@@ -36,6 +37,7 @@ public class YeuCauCapPhatController {
     }
 
     @GetMapping("/requests/{maYeuCau}")
+    @PreAuthorize("hasAnyRole('DEPT_STAFF','WAREHOUSE_MGR','WAREHOUSE_STAFF')")
     public ApiResponse<YeuCauCapPhat> getRequest(
             @PathVariable String maYeuCau,
             @RequestParam(required = false) String maKho
@@ -44,19 +46,28 @@ public class YeuCauCapPhatController {
     }
 
     @PostMapping("/requests")
-    @PreAuthorize("hasAnyRole('DEPT_STAFF','ADMIN')")
+    @PreAuthorize("hasRole('DEPT_STAFF')")
     public ApiResponse<YeuCauCapPhat> createRequest(@Valid @RequestBody CapPhatDtos.CreateRequestBody request) {
         return ApiResponse.ok("Lập yêu cầu cấp phát thành công", yeuCauCapPhatService.createRequest(request));
     }
 
+    @PutMapping("/requests/{maYeuCau}")
+    @PreAuthorize("hasRole('DEPT_STAFF')")
+    public ApiResponse<YeuCauCapPhat> updateRequest(
+            @PathVariable String maYeuCau,
+            @Valid @RequestBody CapPhatDtos.CreateRequestBody request
+    ) {
+        return ApiResponse.ok("Cập nhật yêu cầu nháp thành công", yeuCauCapPhatService.updateRequest(maYeuCau, request));
+    }
+
     @PostMapping("/requests/{maYeuCau}/submit")
-    @PreAuthorize("hasAnyRole('DEPT_STAFF','ADMIN')")
+    @PreAuthorize("hasRole('DEPT_STAFF')")
     public ApiResponse<YeuCauCapPhat> submitRequest(@PathVariable String maYeuCau) {
         return ApiResponse.ok("Gửi duyệt yêu cầu thành công", yeuCauCapPhatService.submitRequest(maYeuCau));
     }
 
     @PostMapping("/requests/{maYeuCau}/cancel")
-    @PreAuthorize("hasAnyRole('DEPT_STAFF','ADMIN')")
+    @PreAuthorize("hasRole('DEPT_STAFF')")
     public ApiResponse<YeuCauCapPhat> cancelRequest(@PathVariable String maYeuCau) {
         return ApiResponse.ok("Hủy yêu cầu thành công", yeuCauCapPhatService.cancelRequest(maYeuCau));
     }

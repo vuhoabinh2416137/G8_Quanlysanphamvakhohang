@@ -23,13 +23,13 @@
       const activities = Ui.extractList(summary.hoatDongGanDay);
 
       const quickActions = [];
-      if (hasAnyRole(ctx.user, ['ROLE_DEPT_STAFF', 'ROLE_ADMIN'])) {
+      if (hasRole(ctx.user, 'ROLE_DEPT_STAFF')) {
         quickActions.push('<button type="button" class="btn btn-primary btn-sm" data-nav="requests">Lập yêu cầu cấp phát</button>');
       }
       if (hasRole(ctx.user, 'ROLE_WAREHOUSE_MGR')) {
         quickActions.push('<button type="button" class="btn btn-navy btn-sm" data-nav="approvals">Hàng đợi phê duyệt</button>');
       }
-      if (hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_STAFF', 'ROLE_WAREHOUSE_MGR'])) {
+      if (hasRole(ctx.user, 'ROLE_WAREHOUSE_STAFF')) {
         quickActions.push('<button type="button" class="btn btn-outline btn-sm" data-nav="imports">Nhập kho</button>');
         quickActions.push('<button type="button" class="btn btn-outline btn-sm" data-nav="exports">Xuất kho &amp; BBBG</button>');
       }
@@ -100,11 +100,13 @@
 
           <div class="card">
             <div class="card-header">
-              <h2 class="card-title">Nhật ký hoạt động gần đây</h2>
+              <h2 class="card-title">${hasRole(ctx.user, 'ROLE_ADMIN') ? 'Nhật ký hoạt động gần đây' : 'Phân quyền truy cập hệ thống'}</h2>
               ${hasRole(ctx.user, 'ROLE_ADMIN') ? '<button type="button" class="btn btn-outline btn-sm" data-nav="admin">Nhật ký đầy đủ</button>' : ''}
             </div>
             <div class="card-body">
-              ${activities.length === 0 ? '<div class="empty-mini">Chưa có hoạt động được ghi nhận</div>' : `
+              ${!hasRole(ctx.user, 'ROLE_ADMIN')
+                ? '<div class="empty-mini">Nhật ký kiểm toán (<code>PERM_AUDIT_VIEW</code>) chỉ hiển thị cho vai trò <code>ROLE_ADMIN</code> theo nguyên tắc đặc quyền tối thiểu (BR02).</div>'
+                : (activities.length === 0 ? '<div class="empty-mini">Chưa có hoạt động được ghi nhận</div>' : `
                 <div class="timeline">
                   ${activities.slice(0, 8).map((log) => `
                     <div class="timeline-item">
@@ -113,7 +115,7 @@
                     </div>
                   `).join('')}
                 </div>
-              `}
+              `)}
             </div>
           </div>
         </div>
@@ -447,10 +449,11 @@
   }
 
   async function renderAdminUsers(target) {
-    const [users, roles, emps] = await Promise.all([
+    const [users, roles, emps, allPerms] = await Promise.all([
       Api.getUsers().then(Ui.extractList),
       Api.getRoles().then(Ui.extractList),
-      Api.getEmployees().then(Ui.extractList)
+      Api.getEmployees().then(Ui.extractList),
+      Api.getPermissions().then(Ui.extractList).catch(() => [])
     ]);
 
     target.innerHTML = `
@@ -509,6 +512,7 @@
                 <th>Tên vai trò</th>
                 <th>Mô tả</th>
                 <th>Danh sách Quyền được gán</th>
+                <th class="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -520,6 +524,9 @@
                     <td class="fw-600">${E(r.tenVaiTro)}</td>
                     <td class="text-sm text-muted">${E(r.moTa || '')}</td>
                     <td>${perms.map((p) => `<span class="shelf-pill">${E(typeof p === 'string' ? p : p.maQuyen)}</span>`).join('') || '—'}</td>
+                    <td class="text-right">
+                      <button type="button" class="btn btn-outline btn-sm btn-role-perms" data-role="${A(r.maVaiTro)}">Sửa quyền</button>
+                    </td>
                   </tr>
                 `;
               }).join('')}
@@ -699,6 +706,47 @@
         }
       });
     });
+
+    target.querySelectorAll('.btn-role-perms').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const maVaiTro = btn.getAttribute('data-role');
+        const role = roles.find((r) => r.maVaiTro === maVaiTro);
+        const current = new Set(((role && role.permissions) || []).map((p) => (typeof p === 'string' ? p : p.maQuyen)));
+        Ui.openModal({
+          title: `Ma trận quyền RBAC — ${maVaiTro}`,
+          bodyHtml: `
+            <form id="rp-form">
+              <div class="grid-2" style="gap:8px">
+                ${allPerms.map((p) => `
+                  <label class="flex items-center gap-8" style="border:1px solid var(--border);padding:8px 10px;border-radius:6px;cursor:pointer">
+                    <input type="checkbox" name="permissions" value="${A(p.maQuyen)}" ${current.has(p.maQuyen) ? 'checked' : ''}>
+                    <span><strong class="mono text-xs">${E(p.maQuyen)}</strong><br><span class="text-xs text-muted">${E(p.tenQuyen)}</span></span>
+                  </label>
+                `).join('')}
+              </div>
+            </form>
+          `,
+          footerHtml: `
+            <button type="button" class="btn btn-outline" id="rp-cancel">Hủy</button>
+            <button type="button" class="btn btn-primary" id="rp-save">Lưu ma trận quyền</button>
+          `,
+          onMount: () => {
+            document.getElementById('rp-cancel').addEventListener('click', () => Ui.closeModal());
+            document.getElementById('rp-save').addEventListener('click', async () => {
+              const selected = Array.from(document.querySelectorAll('#rp-form input[name="permissions"]:checked')).map((el) => el.value);
+              try {
+                await Api.updateRolePermissions(maVaiTro, { permissions: selected });
+                Ui.closeModal(true);
+                Ui.toast('success', 'Đã cập nhật', `Đã lưu ${selected.length} quyền cho ${maVaiTro}`);
+                await renderAdminUsers(target);
+              } catch (err) {
+                Ui.toast('danger', 'Lỗi cập nhật quyền', err.message);
+              }
+            });
+          }
+        });
+      });
+    });
   }
 
   async function renderAdminAuditLogs(target, filters = {}) {
@@ -841,11 +889,11 @@
                   <th>Danh mục</th>
                   <th>Quy cách</th>
                   <th>Trạng thái</th>
-                  ${canWrite ? '<th class="text-right">Thao tác</th>' : ''}
+                  <th class="text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                ${items.length === 0 ? `<tr><td colspan="${canWrite ? 7 : 6}" class="empty-mini">Không có vật tư phù hợp</td></tr>` : items.map((it) => `
+                ${items.length === 0 ? '<tr><td colspan="7" class="empty-mini">Không có vật tư phù hợp</td></tr>' : items.map((it) => `
                   <tr>
                     <td class="mono fw-600">${E(it.maVt)}</td>
                     <td class="fw-600">${E(it.tenVt)}</td>
@@ -853,12 +901,13 @@
                     <td>${E(catMap[it.maDanhMuc] || it.maDanhMuc || '—')}</td>
                     <td class="text-sm text-muted">${E(it.quyCach || '—')}</td>
                     <td>${Ui.renderBadge(it.trangThai)}</td>
-                    ${canWrite ? `
-                      <td class="text-right">
+                    <td class="text-right">
+                      <button type="button" class="btn btn-outline btn-sm btn-qr-item" data-id="${A(it.maVt)}">Nhãn QR</button>
+                      ${canWrite ? `
                         <button type="button" class="btn btn-outline btn-sm btn-edit-item" data-id="${A(it.maVt)}">Sửa</button>
                         <button type="button" class="btn btn-outline btn-sm btn-status-item" data-id="${A(it.maVt)}">Trạng thái</button>
-                      </td>
-                    ` : ''}
+                      ` : ''}
+                    </td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -880,10 +929,47 @@
       await renderCatalogItems(target, canWrite);
     });
 
+    target.querySelectorAll('.btn-qr-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const it = items.find((x) => x.maVt === btn.getAttribute('data-id'));
+        if (!it) return;
+        const barcodeSvg = Ui.renderBarcodeSvg(it.maVt);
+        Ui.openModal({
+          title: `Nhãn Barcode / QR — ${it.maVt}`,
+          size: 'sm',
+          bodyHtml: `
+            <div style="text-align:center;padding:12px;border:1px dashed var(--border);border-radius:8px;">
+              <div class="fw-700" style="color:var(--navy);font-size:15px;">${E(it.tenVt)}</div>
+              <div class="text-xs text-muted mb-8">ĐVT: ${E(it.donViTinh)} · Danh mục: ${E(catMap[it.maDanhMuc] || it.maDanhMuc)}</div>
+              ${barcodeSvg}
+            </div>
+          `,
+          footerHtml: `
+            <button type="button" class="btn btn-outline" id="qr-close">Đóng</button>
+            <button type="button" class="btn btn-primary" id="qr-print">In nhãn</button>
+          `,
+          onMount: () => {
+            document.getElementById('qr-close').addEventListener('click', () => Ui.closeModal());
+            document.getElementById('qr-print').addEventListener('click', () => {
+              Ui.printDocument(
+                `Nhãn vật tư ${it.maVt}`,
+                `<div style="text-align:center;padding:24px;border:1px solid #202124;max-width:340px;margin:20px auto;">
+                  <div style="font-weight:700;font-size:16px;margin-bottom:4px;">${E(it.tenVt)}</div>
+                  <div style="font-size:12px;margin-bottom:12px;">ĐVT: ${E(it.donViTinh)} | Danh mục: ${E(it.maDanhMuc)}</div>
+                  ${barcodeSvg}
+                </div>`
+              );
+            });
+          }
+        });
+      });
+    });
+
     if (!canWrite) return;
 
     function openItemModal(existing) {
       const isEdit = Boolean(existing);
+      const leafCats = cats.filter((c) => !c.hasChildren || (existing && existing.maDanhMuc === c.maDanhMuc));
       Ui.openModal({
         title: isEdit ? `Cập nhật Vật tư ${existing.maVt}` : 'Thêm Vật tư mới',
         bodyHtml: `
@@ -904,9 +990,9 @@
             </div>
             <div class="form-grid-2">
               <div class="form-group">
-                <label>Danh mục *</label>
+                <label>Danh mục lá (BR05) *</label>
                 <select name="maDanhMuc" class="form-control" required>
-                  ${cats.map((c) => `<option value="${A(c.maDanhMuc)}" ${existing && existing.maDanhMuc === c.maDanhMuc ? 'selected' : ''}>${E(c.maDanhMuc)} - ${E(c.tenDanhMuc)}</option>`).join('')}
+                  ${leafCats.map((c) => `<option value="${A(c.maDanhMuc)}" ${existing && existing.maDanhMuc === c.maDanhMuc ? 'selected' : ''}>${E(c.maDanhMuc)} - ${E(c.tenDanhMuc)}</option>`).join('')}
                 </select>
               </div>
               <div class="form-group">
@@ -978,7 +1064,7 @@
             <div class="form-group">
               <label>Trạng thái mới (BR09)</label>
               <select id="it-new-status" class="form-control">
-                ${['DU_THAO', 'DANG_SU_DUNG', 'TAM_KHOA_KIEM_KE', 'NGUNG_SU_DUNG', 'CHO_THANH_LY'].map((st) => `<option value="${st}" ${it && it.trangThai === st ? 'selected' : ''}>${E(st)} — ${E(Ui.statusLabel(st))}</option>`).join('')}
+                ${['DU_THAO', 'DANG_SU_DUNG', 'NGUNG_SU_DUNG', 'CHO_THANH_LY'].map((st) => `<option value="${st}" ${it && it.trangThai === st ? 'selected' : ''}>${E(st)} — ${E(Ui.statusLabel(st))}</option>`).join('')}
               </select>
             </div>
           `,
@@ -1158,6 +1244,10 @@
   async function renderCatalogWarehouses(target, canWrite) {
     const warehouses = Ui.extractList(await Api.getWarehouses());
     target.innerHTML = `
+      <div class="flex justify-between items-center mb-12">
+        <h2 class="card-title" style="margin:0">Danh sách Kho nội bộ (${warehouses.length})</h2>
+        ${canWrite ? `<button type="button" class="btn btn-primary btn-sm" id="btn-add-kho">${Ui.icon('plus')} Thêm kho mới</button>` : ''}
+      </div>
       <div class="grid-2">
         ${warehouses.length === 0 ? '<div class="empty-mini">Chưa có dữ liệu kho</div>' : warehouses.map((w) => {
           const locs = w.locations || w.viTriKho || [];
@@ -1168,7 +1258,13 @@
                   <h2 class="card-title">${E(w.tenKho)} <span class="mono text-sm text-muted">(${E(w.maKho)})</span></h2>
                   <div class="text-xs text-muted">${E(w.diaChi)} · ĐT: ${E(w.soDienThoai || '—')} · Quản lý: <span class="mono">${E(w.maQuanLy || '—')}</span></div>
                 </div>
-                ${canWrite ? `<button type="button" class="btn btn-primary btn-sm btn-add-loc" data-kho="${A(w.maKho)}">${Ui.icon('plus')} Thêm vị trí 4 cấp</button>` : ''}
+                ${canWrite ? `
+                  <div class="flex gap-8">
+                    <button type="button" class="btn btn-outline btn-sm btn-edit-kho" data-kho="${A(w.maKho)}">Sửa kho</button>
+                    <button type="button" class="btn btn-outline btn-sm text-danger btn-del-kho" data-kho="${A(w.maKho)}">Xóa</button>
+                    <button type="button" class="btn btn-primary btn-sm btn-add-loc" data-kho="${A(w.maKho)}">${Ui.icon('plus')} Vị trí</button>
+                  </div>
+                ` : ''}
               </div>
               <div class="card-body">
                 <div class="text-xs fw-600 text-muted mb-8">Vị trí lưu kho 4 cấp (Dãy kệ - Kệ - Tầng - Ô kệ): ${locs.length} ô</div>
@@ -1176,7 +1272,7 @@
                   <div class="table-wrap">
                     <table class="data-table">
                       <thead>
-                        <tr><th>Mã vị trí</th><th>Dãy kệ</th><th>Kệ</th><th>Tầng</th><th>Ô kệ</th></tr>
+                        <tr><th>Mã vị trí</th><th>Dãy kệ</th><th>Kệ</th><th>Tầng</th><th>Ô kệ</th>${canWrite ? '<th class="text-right">Thao tác</th>' : ''}</tr>
                       </thead>
                       <tbody>
                         ${locs.map((l) => `
@@ -1186,6 +1282,12 @@
                             <td>${E(l.ke)}</td>
                             <td>${E(l.tang)}</td>
                             <td>${E(l.oKe)}</td>
+                            ${canWrite ? `
+                              <td class="text-right">
+                                <button type="button" class="btn btn-outline btn-sm btn-edit-loc" data-kho="${A(w.maKho)}" data-loc="${A(l.maViTri)}">Sửa</button>
+                                <button type="button" class="btn btn-outline btn-sm text-danger btn-del-loc" data-kho="${A(w.maKho)}" data-loc="${A(l.maViTri)}">Xóa</button>
+                              </td>
+                            ` : ''}
                           </tr>
                         `).join('')}
                       </tbody>
@@ -1200,48 +1302,166 @@
     `;
 
     if (!canWrite) return;
+
+    function openKhoModal(existing) {
+      const isEdit = Boolean(existing);
+      Ui.openModal({
+        title: isEdit ? `Cập nhật Kho ${existing.maKho}` : 'Thêm Kho nội bộ mới',
+        bodyHtml: `
+          <form id="kho-form">
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Mã kho *</label>
+                <input name="maKho" class="form-control" value="${A(existing ? existing.maKho : '')}" ${isEdit ? 'readonly' : 'required'} placeholder="VD: KHO-CN-02">
+              </div>
+              <div class="form-group">
+                <label>Tên kho *</label>
+                <input name="tenKho" class="form-control" value="${A(existing ? existing.tenKho : '')}" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Địa chỉ *</label>
+              <input name="diaChi" class="form-control" value="${A(existing ? existing.diaChi : '')}" required>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Số điện thoại</label>
+                <input name="soDienThoai" class="form-control" value="${A(existing ? existing.soDienThoai : '')}">
+              </div>
+              <div class="form-group">
+                <label>Mã NV Quản lý</label>
+                <input name="maQuanLy" class="form-control" value="${A(existing ? existing.maQuanLy : '')}" placeholder="VD: NV003">
+              </div>
+            </div>
+          </form>
+        `,
+        footerHtml: `
+          <button type="button" class="btn btn-outline" id="kho-cancel">Hủy</button>
+          <button type="button" class="btn btn-primary" id="kho-save">Lưu kho</button>
+        `,
+        onMount: () => {
+          document.getElementById('kho-cancel').addEventListener('click', () => Ui.closeModal());
+          document.getElementById('kho-save').addEventListener('click', async () => {
+            const form = document.getElementById('kho-form');
+            if (!form.reportValidity()) return;
+            const fd = new FormData(form);
+            const body = Object.fromEntries(fd.entries());
+            try {
+              if (isEdit) await Api.updateWarehouse(existing.maKho, body);
+              else await Api.createWarehouse(body);
+              Ui.closeModal(true);
+              Ui.toast('success', 'Thành công', isEdit ? 'Đã cập nhật kho' : 'Đã tạo kho mới');
+              await renderCatalogWarehouses(target, canWrite);
+            } catch (err) {
+              Ui.toast('danger', 'Lỗi lưu kho', err.message);
+            }
+          });
+        }
+      });
+    }
+
+    function openLocModal(maKho, existing) {
+      const isEdit = Boolean(existing);
+      Ui.openModal({
+        title: isEdit ? `Sửa Vị trí ${existing.maViTri} — ${maKho}` : `Thêm Vị trí kệ 4 cấp — ${maKho}`,
+        bodyHtml: `
+          <form id="loc-form">
+            <div class="form-group">
+              <label>Mã vị trí duy nhất *</label>
+              <input name="maViTri" class="form-control" value="${A(existing ? existing.maViTri : '')}" ${isEdit ? 'readonly' : 'required'} placeholder="VD: D-01-1-02">
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group"><label>Dãy kệ *</label><input name="dayKe" class="form-control" value="${A(existing ? existing.dayKe : '')}" required placeholder="Dãy D"></div>
+              <div class="form-group"><label>Kệ *</label><input name="ke" class="form-control" value="${A(existing ? existing.ke : '')}" required placeholder="Kệ 01"></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group"><label>Tầng *</label><input name="tang" class="form-control" value="${A(existing ? existing.tang : '')}" required placeholder="Tầng 1"></div>
+              <div class="form-group"><label>Ô kệ *</label><input name="oKe" class="form-control" value="${A(existing ? existing.oKe : '')}" required placeholder="Ô 02"></div>
+            </div>
+          </form>
+        `,
+        footerHtml: `
+          <button type="button" class="btn btn-outline" id="loc-cancel">Hủy</button>
+          <button type="button" class="btn btn-primary" id="loc-save">Lưu vị trí</button>
+        `,
+        onMount: () => {
+          document.getElementById('loc-cancel').addEventListener('click', () => Ui.closeModal());
+          document.getElementById('loc-save').addEventListener('click', async () => {
+            const form = document.getElementById('loc-form');
+            if (!form.reportValidity()) return;
+            const fd = new FormData(form);
+            const body = Object.fromEntries(fd.entries());
+            try {
+              if (isEdit) await Api.updateLocation(maKho, existing.maViTri, body);
+              else await Api.createLocation(maKho, body);
+              Ui.closeModal(true);
+              Ui.toast('success', 'Thành công', isEdit ? 'Đã cập nhật vị trí lưu kho' : `Đã thêm vị trí lưu kho tại ${maKho}`);
+              await renderCatalogWarehouses(target, canWrite);
+            } catch (err) {
+              Ui.toast('danger', 'Lỗi lưu vị trí', err.message);
+            }
+          });
+        }
+      });
+    }
+
+    document.getElementById('btn-add-kho').addEventListener('click', () => openKhoModal(null));
+    target.querySelectorAll('.btn-edit-kho').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const w = warehouses.find((x) => x.maKho === btn.getAttribute('data-kho'));
+        if (w) openKhoModal(w);
+      });
+    });
+    target.querySelectorAll('.btn-del-kho').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const maKho = btn.getAttribute('data-kho');
+        const ok = await Ui.confirmDialog({
+          title: 'Xóa kho',
+          message: `Xác nhận xóa kho ${maKho}? (Chỉ xóa được khi không còn dữ liệu tham chiếu)`,
+          confirmText: 'Xóa kho',
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          await Api.deleteWarehouse(maKho);
+          Ui.toast('success', 'Đã xóa', `Đã xóa kho ${maKho}`);
+          await renderCatalogWarehouses(target, canWrite);
+        } catch (err) {
+          Ui.toast('danger', 'Không thể xóa kho', err.message);
+        }
+      });
+    });
+
     target.querySelectorAll('.btn-add-loc').forEach((btn) => {
+      btn.addEventListener('click', () => openLocModal(btn.getAttribute('data-kho'), null));
+    });
+    target.querySelectorAll('.btn-edit-loc').forEach((btn) => {
       btn.addEventListener('click', () => {
         const maKho = btn.getAttribute('data-kho');
-        Ui.openModal({
-          title: `Thêm Vị trí kệ 4 cấp — ${maKho}`,
-          bodyHtml: `
-            <form id="loc-form">
-              <div class="form-group">
-                <label>Mã vị trí duy nhất *</label>
-                <input name="maViTri" class="form-control" required placeholder="VD: D-01-1-02">
-              </div>
-              <div class="form-grid-2">
-                <div class="form-group"><label>Dãy kệ *</label><input name="dayKe" class="form-control" required placeholder="Dãy D"></div>
-                <div class="form-group"><label>Kệ *</label><input name="ke" class="form-control" required placeholder="Kệ 01"></div>
-              </div>
-              <div class="form-grid-2">
-                <div class="form-group"><label>Tầng *</label><input name="tang" class="form-control" required placeholder="Tầng 1"></div>
-                <div class="form-group"><label>Ô kệ *</label><input name="oKe" class="form-control" required placeholder="Ô 02"></div>
-              </div>
-            </form>
-          `,
-          footerHtml: `
-            <button type="button" class="btn btn-outline" id="loc-cancel">Hủy</button>
-            <button type="button" class="btn btn-primary" id="loc-save">Lưu vị trí</button>
-          `,
-          onMount: () => {
-            document.getElementById('loc-cancel').addEventListener('click', () => Ui.closeModal());
-            document.getElementById('loc-save').addEventListener('click', async () => {
-              const form = document.getElementById('loc-form');
-              if (!form.reportValidity()) return;
-              const fd = new FormData(form);
-              try {
-                await Api.createLocation(maKho, Object.fromEntries(fd.entries()));
-                Ui.closeModal(true);
-                Ui.toast('success', 'Thành công', `Đã thêm vị trí lưu kho tại ${maKho}`);
-                await renderCatalogWarehouses(target, canWrite);
-              } catch (err) {
-                Ui.toast('danger', 'Lỗi thêm vị trí', err.message);
-              }
-            });
-          }
+        const maLoc = btn.getAttribute('data-loc');
+        const w = warehouses.find((x) => x.maKho === maKho);
+        const loc = w && (w.locations || []).find((x) => x.maViTri === maLoc);
+        if (loc) openLocModal(maKho, loc);
+      });
+    });
+    target.querySelectorAll('.btn-del-loc').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const maKho = btn.getAttribute('data-kho');
+        const maLoc = btn.getAttribute('data-loc');
+        const ok = await Ui.confirmDialog({
+          title: 'Xóa vị trí kệ',
+          message: `Xác nhận xóa vị trí ${maLoc} tại kho ${maKho}?`,
+          confirmText: 'Xóa',
+          danger: true
         });
+        if (!ok) return;
+        try {
+          await Api.deleteLocation(maKho, maLoc);
+          Ui.toast('success', 'Đã xóa', `Đã xóa vị trí ${maLoc}`);
+          await renderCatalogWarehouses(target, canWrite);
+        } catch (err) {
+          Ui.toast('danger', 'Không thể xóa vị trí', err.message);
+        }
       });
     });
   }
@@ -1382,10 +1602,10 @@
   let reqFilters = { trangThai: '', maPhongBan: '' };
 
   async function renderRequests(container, ctx) {
-    const canCreate = hasAnyRole(ctx.user, ['ROLE_DEPT_STAFF', 'ROLE_ADMIN']);
+    const canCreate = hasRole(ctx.user, 'ROLE_DEPT_STAFF');
     const [requests, depts, items] = await Promise.all([
       Api.getRequests(reqFilters).then(Ui.extractList),
-      Api.getDepartments().then(Ui.extractList).catch(() => []),
+      Api.getLookupDepartments().then(Ui.extractList).catch(() => []),
       Api.getItems({ trangThai: 'DANG_SU_DUNG' }).then(Ui.extractList).catch(() => [])
     ]);
 
@@ -1442,8 +1662,9 @@
                     <td>${Ui.renderBadge(r.trangThai)}</td>
                     <td class="text-right">
                       <button type="button" class="btn btn-outline btn-sm btn-view-req" data-id="${A(r.maYeuCau)}">Chi tiết</button>
-                      ${r.trangThai === 'MOI_TAO' ? `<button type="button" class="btn btn-primary btn-sm btn-submit-req" data-id="${A(r.maYeuCau)}">Gửi duyệt</button>` : ''}
-                      ${(r.trangThai === 'MOI_TAO' || r.trangThai === 'CHO_DUYET') ? `<button type="button" class="btn btn-outline btn-sm text-danger btn-cancel-req" data-id="${A(r.maYeuCau)}">Hủy</button>` : ''}
+                      ${canCreate && r.trangThai === 'MOI_TAO' ? `<button type="button" class="btn btn-outline btn-sm btn-edit-req" data-id="${A(r.maYeuCau)}">Sửa nháp</button>` : ''}
+                      ${canCreate && r.trangThai === 'MOI_TAO' ? `<button type="button" class="btn btn-primary btn-sm btn-submit-req" data-id="${A(r.maYeuCau)}">Gửi duyệt</button>` : ''}
+                      ${canCreate && (r.trangThai === 'MOI_TAO' || r.trangThai === 'CHO_DUYET') ? `<button type="button" class="btn btn-outline btn-sm text-danger btn-cancel-req" data-id="${A(r.maYeuCau)}">Hủy</button>` : ''}
                     </td>
                   </tr>
                 `).join('')}
@@ -1465,14 +1686,16 @@
     });
 
     if (canCreate) {
-      document.getElementById('btn-create-req').addEventListener('click', () => {
+      function openRequestFormModal(existing) {
+        const isEdit = Boolean(existing);
         const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
         const today = new Date().toISOString().slice(0, 10);
-        const defaultDept = ctx.user.maPhongBan || (depts[0] && depts[0].maPhongBan) || 'PB-KT';
+        const defaultDept = (existing && existing.maPhongBan) || ctx.user.maPhongBan || (depts[0] && depts[0].maPhongBan) || 'PB-KT';
         const deptObj = depts.find((d) => d.maPhongBan === defaultDept);
+        const defaultDate = (existing && existing.ngayMongMuonNhan) ? String(existing.ngayMongMuonNhan).slice(0, 10) : tomorrow;
 
         Ui.openModal({
-          title: 'Lập Yêu cầu Cấp phát Vật tư (UC03)',
+          title: isEdit ? `Chỉnh sửa Yêu cầu nháp ${existing.maYeuCau}` : 'Lập Yêu cầu Cấp phát Vật tư (UC03)',
           size: 'lg',
           bodyHtml: `
             <form id="req-create-form">
@@ -1480,47 +1703,47 @@
                 <div class="form-group">
                   <label>Phòng ban nhận *</label>
                   ${depts.length ? `
-                    <select name="maPhongBan" class="form-control" required>
+                    <select name="maPhongBan" class="form-control" disabled>
                       ${depts.map((d) => `<option value="${A(d.maPhongBan)}" ${d.maPhongBan === defaultDept ? 'selected' : ''}>${E(d.tenPhongBan)} (Hạn mức: ${Ui.formatCurrency(d.hanMucKy)})</option>`).join('')}
                     </select>
-                  ` : `<input name="maPhongBan" class="form-control" value="${A(defaultDept)}" required>`}
+                  ` : `<input name="maPhongBan" class="form-control" value="${A(defaultDept)}" readonly>`}
                 </div>
                 <div class="form-group">
                   <label>Ngày mong muốn nhận (&ge; hôm nay, BR36) *</label>
-                  <input name="ngayMongMuonNhan" type="date" min="${today}" value="${tomorrow}" class="form-control" required>
+                  <input name="ngayMongMuonNhan" type="date" min="${today}" value="${A(defaultDate)}" class="form-control" required>
                 </div>
               </div>
-              ${deptObj ? `<div class="alert-inline alert-info">Hạn mức kỳ hiện tại của <strong>${E(deptObj.tenPhongBan)}</strong>: <strong>${Ui.formatCurrency(deptObj.hanMucKy)}</strong></div>` : ''}
+              ${deptObj ? `<div class="alert-inline alert-info">Hạn mức kỳ hiện tại của <strong>${E(deptObj.tenPhongBan)}</strong>: <strong>${Ui.formatCurrency(deptObj.hanMucKy)}</strong> (BR35)</div>` : ''}
               <div class="form-group">
                 <label>Mục đích sử dụng *</label>
-                <textarea name="mucDichSuDung" class="form-control" required placeholder="Mô tả rõ mục đích sử dụng vật tư nội bộ..."></textarea>
+                <textarea name="mucDichSuDung" class="form-control" required placeholder="Mô tả rõ mục đích sử dụng vật tư nội bộ...">${E(existing ? existing.mucDichSuDung : '')}</textarea>
               </div>
               <div class="flex items-center justify-between mb-8">
-                <strong>Danh sách vật tư yêu cầu (&ge; 1 dòng, INV-01)</strong>
+                <strong>Danh sách vật tư yêu cầu (&ge; 1 dòng, không trùng mã VT)</strong>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-add-req-line">${Ui.icon('plus')} Thêm dòng</button>
               </div>
               <div id="req-lines-wrap"></div>
               <label class="flex items-center gap-8 mt-12" style="cursor:pointer">
-                <input type="checkbox" name="guiNgay" checked> Gửi phê duyệt ngay (trạng thái <code>CHO_DUYET</code>)
+                <input type="checkbox" name="guiNgay" ${isEdit ? '' : 'checked'}> Gửi phê duyệt ngay (trạng thái <code>CHO_DUYET</code>)
               </label>
             </form>
           `,
           footerHtml: `
             <button type="button" class="btn btn-outline" id="rc-cancel">Đóng</button>
-            <button type="button" class="btn btn-primary" id="rc-save">Lưu yêu cầu</button>
+            <button type="button" class="btn btn-primary" id="rc-save">${isEdit ? 'Lưu thay đổi' : 'Lưu yêu cầu'}</button>
           `,
           onMount: () => {
             const linesWrap = document.getElementById('req-lines-wrap');
-            function addLine() {
+            function addLine(prefill) {
               const row = document.createElement('div');
               row.className = 'form-grid-3 mb-8 req-line-row';
               row.innerHTML = `
                 <select class="form-control line-vt" required>
-                  ${items.map((it) => `<option value="${A(it.maVt)}">${E(it.maVt)} - ${E(it.tenVt)} (${E(it.donViTinh)})</option>`).join('')}
+                  ${items.map((it) => `<option value="${A(it.maVt)}" ${prefill && prefill.maVt === it.maVt ? 'selected' : ''}>${E(it.maVt)} - ${E(it.tenVt)} (${E(it.donViTinh)})</option>`).join('')}
                 </select>
-                <input type="number" min="1" value="1" class="form-control line-qty" placeholder="Số lượng" required>
+                <input type="number" min="1" value="${prefill ? prefill.soLuongYeuCau : 1}" class="form-control line-qty" placeholder="Số lượng" required>
                 <div class="flex gap-8">
-                  <input type="text" class="form-control line-note" placeholder="Ghi chú dòng">
+                  <input type="text" class="form-control line-note" value="${A(prefill && prefill.ghiChu ? prefill.ghiChu : '')}" placeholder="Ghi chú dòng">
                   <button type="button" class="btn btn-outline btn-sm text-danger btn-rm-line">&times;</button>
                 </div>
               `;
@@ -1529,8 +1752,12 @@
               });
               linesWrap.appendChild(row);
             }
-            addLine();
-            document.getElementById('btn-add-req-line').addEventListener('click', addLine);
+            if (existing && Array.isArray(existing.chiTiet) && existing.chiTiet.length > 0) {
+              existing.chiTiet.forEach((c) => addLine(c));
+            } else {
+              addLine(null);
+            }
+            document.getElementById('btn-add-req-line').addEventListener('click', () => addLine(null));
             document.getElementById('rc-cancel').addEventListener('click', () => Ui.closeModal());
             document.getElementById('rc-save').addEventListener('click', async () => {
               const form = document.getElementById('req-create-form');
@@ -1541,21 +1768,36 @@
                 soLuongYeuCau: Number(el.querySelector('.line-qty').value),
                 ghiChu: el.querySelector('.line-note').value.trim()
               }));
+              const payload = {
+                maPhongBan: defaultDept,
+                ngayMongMuonNhan: form.ngayMongMuonNhan.value,
+                mucDichSuDung: form.mucDichSuDung.value.trim(),
+                guiNgay: form.guiNgay.checked,
+                items: reqItems
+              };
               try {
-                const created = await Api.createRequest({
-                  maPhongBan: form.maPhongBan.value,
-                  ngayMongMuonNhan: form.ngayMongMuonNhan.value,
-                  mucDichSuDung: form.mucDichSuDung.value.trim(),
-                  guiNgay: form.guiNgay.checked,
-                  items: reqItems
-                });
+                const saved = isEdit
+                  ? await Api.updateRequest(existing.maYeuCau, payload)
+                  : await Api.createRequest(payload);
                 Ui.closeModal(true);
-                Ui.toast('success', 'Đã lập yêu cầu', `Mã phiếu: ${created && created.maYeuCau ? created.maYeuCau : 'Thành công'}`);
+                Ui.toast('success', isEdit ? 'Đã cập nhật nháp' : 'Đã lập yêu cầu', `Mã phiếu: ${saved && saved.maYeuCau ? saved.maYeuCau : 'Thành công'}`);
                 await renderRequests(container, ctx);
               } catch (err) {
-                Ui.toast('danger', 'Không thể tạo yêu cầu', err.message);
+                Ui.toast('danger', 'Không thể lưu yêu cầu', err.message);
               }
             });
+          }
+        });
+      }
+
+      document.getElementById('btn-create-req').addEventListener('click', () => openRequestFormModal(null));
+      container.querySelectorAll('.btn-edit-req').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            const detail = await Api.getRequest(btn.getAttribute('data-id'));
+            openRequestFormModal(detail);
+          } catch (err) {
+            Ui.toast('danger', 'Lỗi tải yêu cầu nháp', err.message);
           }
         });
       });

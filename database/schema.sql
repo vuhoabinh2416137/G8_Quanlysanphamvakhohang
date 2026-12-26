@@ -209,6 +209,7 @@ CREATE TABLE yeu_cau_cap_phat (
     ma_yeu_cau VARCHAR(30) PRIMARY KEY,
     ma_phong_ban VARCHAR(30) NOT NULL,
     ma_nv_yeu_cau VARCHAR(30) NOT NULL,
+    ma_kho_duyet VARCHAR(30),
     ngay_yeu_cau TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_mong_muon_nhan DATE NOT NULL,
     muc_dich_su_dung TEXT NOT NULL,
@@ -220,7 +221,8 @@ CREATE TABLE yeu_cau_cap_phat (
         trang_thai <> 'TU_CHOI' OR (ly_do_tu_choi IS NOT NULL AND length(trim(ly_do_tu_choi)) > 0)
     ),
     CONSTRAINT fk_yccp_phongban FOREIGN KEY (ma_phong_ban) REFERENCES phong_ban(ma_phong_ban),
-    CONSTRAINT fk_yccp_nvyeucau FOREIGN KEY (ma_nv_yeu_cau) REFERENCES nhan_vien(ma_nv)
+    CONSTRAINT fk_yccp_nvyeucau FOREIGN KEY (ma_nv_yeu_cau) REFERENCES nhan_vien(ma_nv),
+    CONSTRAINT fk_yccp_khoduyet FOREIGN KEY (ma_kho_duyet) REFERENCES kho(ma_kho)
 );
 
 -- 16. Bảng Chi tiết yêu cầu cấp phát
@@ -379,9 +381,30 @@ JOIN vat_tu vt ON vt.ma_vt = tk.ma_vt
 WHERE tk.so_luong_thuc_te <= tk.nguong_toi_thieu;
 
 -- View 2: Báo cáo Xuất - Nhập - Tồn tổng hợp từ sổ cái the_kho theo kỳ (tháng)
--- Đảm bảo bất biến: tong_ton_cuoi = tong_ton_dau + tong_nhap - tong_xuat
+-- Bao gồm cả vật tư không phát sinh giao dịch trong kỳ báo cáo (kế thừa tồn đầu kỳ)
+-- Đảm bảo bất biến: tong_ton_cuoi = tong_ton_dau + tong_nhap - tong_xuat (BR41)
 CREATE OR REPLACE VIEW v_bao_cao_xnt AS
-WITH the_kho_theo_ky AS (
+WITH cac_ky AS (
+    SELECT DISTINCT DATE_TRUNC('month', thoi_diem)::DATE AS ky_bao_cao
+    FROM the_kho
+),
+cap_kho_vt AS (
+    SELECT
+        ma_kho,
+        ma_vt,
+        MIN(DATE_TRUNC('month', thoi_diem)::DATE) AS ky_dau
+    FROM the_kho
+    GROUP BY ma_kho, ma_vt
+),
+luoi_ky AS (
+    SELECT
+        c.ma_kho,
+        c.ma_vt,
+        ky.ky_bao_cao
+    FROM cap_kho_vt c
+    JOIN cac_ky ky ON ky.ky_bao_cao >= c.ky_dau
+),
+the_kho_theo_ky AS (
     SELECT
         tk.ma_kho,
         tk.ma_vt,
@@ -394,16 +417,42 @@ WITH the_kho_theo_ky AS (
         ) AS rn_dau
     FROM the_kho tk
 ),
-tong_hop_ky AS (
+phat_sinh_ky AS (
     SELECT
         ma_kho,
         ma_vt,
         ky_bao_cao,
-        MAX(CASE WHEN rn_dau = 1 THEN ton_sau_giao_dich - so_luong_phat_sinh END) AS tong_ton_dau,
+        MAX(CASE WHEN rn_dau = 1 THEN ton_sau_giao_dich - so_luong_phat_sinh END) AS ton_dau_co_ps,
         COALESCE(SUM(CASE WHEN so_luong_phat_sinh > 0 THEN so_luong_phat_sinh ELSE 0 END), 0) AS tong_nhap,
         COALESCE(SUM(CASE WHEN so_luong_phat_sinh < 0 THEN -so_luong_phat_sinh ELSE 0 END), 0) AS tong_xuat
     FROM the_kho_theo_ky
     GROUP BY ma_kho, ma_vt, ky_bao_cao
+),
+tong_hop_ky AS (
+    SELECT
+        l.ma_kho,
+        l.ma_vt,
+        l.ky_bao_cao,
+        COALESCE(
+            ps.ton_dau_co_ps,
+            (
+                SELECT prev.ton_sau_giao_dich
+                FROM the_kho prev
+                WHERE prev.ma_kho = l.ma_kho
+                  AND prev.ma_vt = l.ma_vt
+                  AND DATE_TRUNC('month', prev.thoi_diem)::DATE < l.ky_bao_cao
+                ORDER BY prev.thoi_diem DESC, prev.ma_the_kho DESC
+                LIMIT 1
+            ),
+            0
+        ) AS tong_ton_dau,
+        COALESCE(ps.tong_nhap, 0) AS tong_nhap,
+        COALESCE(ps.tong_xuat, 0) AS tong_xuat
+    FROM luoi_ky l
+    LEFT JOIN phat_sinh_ky ps
+      ON ps.ma_kho = l.ma_kho
+     AND ps.ma_vt = l.ma_vt
+     AND ps.ky_bao_cao = l.ky_bao_cao
 )
 SELECT
     th.ma_kho,

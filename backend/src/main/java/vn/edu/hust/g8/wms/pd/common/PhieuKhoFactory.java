@@ -2,6 +2,8 @@ package vn.edu.hust.g8.wms.pd.common;
 
 import org.springframework.stereotype.Component;
 import vn.edu.hust.g8.wms.foundation.IdGenerator;
+import vn.edu.hust.g8.wms.pd.vanhanhkho.PhieuNhapKho;
+import vn.edu.hust.g8.wms.pd.vanhanhkho.PhieuXuatKho;
 
 import java.time.LocalDateTime;
 import java.util.function.Supplier;
@@ -30,6 +32,77 @@ public class PhieuKhoFactory {
 
     public PhieuKhoFactory(IdGenerator idGenerator) {
         this.idGenerator = idGenerator;
+    }
+
+    public PhieuNhapKho createPhieuNhap(
+            String maKho,
+            String maKhoNguon,
+            LyDoNhap lyDoNhap,
+            String maNvNhap,
+            String maPhienKiemKe,
+            String ghiChu
+    ) {
+        LyDoNhap effectiveReason = lyDoNhap != null ? lyDoNhap : LyDoNhap.PHAN_BO_CAP_TREN;
+        String prefix = (effectiveReason == LyDoNhap.KIEM_KE_THUA) ? "PCB" : "PNK";
+        PhieuNhapKho phieu = createPhieu(
+                PhieuNhapKho::new,
+                prefix,
+                "phieu_nhap_kho",
+                "ma_phieu_nhap",
+                maKho,
+                maNvNhap,
+                maPhienKiemKe,
+                ghiChu
+        );
+        phieu.setMaKhoNguon(maKhoNguon);
+        phieu.setLyDoNhap(effectiveReason.name());
+        return phieu;
+    }
+
+    public PhieuXuatKho createPhieuXuat(
+            String maKho,
+            String maYeuCau,
+            String maKhoNhan,
+            String maPhongBanNhan,
+            LyDoXuat lyDoXuat,
+            String maNvXuat,
+            String maPhienKiemKe,
+            boolean xacNhanHaiBen,
+            String ghiChu
+    ) {
+        LyDoXuat effectiveReason = lyDoXuat != null ? lyDoXuat : LyDoXuat.CAP_PHAT_NOI_BO;
+        String prefix = (effectiveReason == LyDoXuat.KIEM_KE_THIEU) ? "PCB" : "PXK";
+        PhieuXuatKho phieu = createPhieu(
+                PhieuXuatKho::new,
+                prefix,
+                "phieu_xuat_kho",
+                "ma_phieu_xuat",
+                maKho,
+                maNvXuat,
+                maPhienKiemKe,
+                ghiChu
+        );
+        phieu.setMaYeuCau(maYeuCau);
+        phieu.setMaKhoNhan(maKhoNhan);
+        phieu.setMaPhongBanNhan(maPhongBanNhan);
+        phieu.setLyDoXuat(effectiveReason.name());
+        if (effectiveReason == LyDoXuat.CAP_PHAT_NOI_BO) {
+            phieu.setMaBbbg(nextBbbgCode());
+            phieu.setXacNhanHaiBen(xacNhanHaiBen);
+            if (xacNhanHaiBen) {
+                phieu.setTrangThai("DA_XAC_NHAN");
+                phieu.setThoiGianKyNhan(phieu.getNgayXuat());
+            } else {
+                // Chờ ký nhận BBBG hai bên mới xác nhận và trừ tồn kho
+                phieu.setTrangThai("MOI_TAO");
+                phieu.setThoiGianKyNhan(null);
+            }
+        } else {
+            phieu.setMaBbbg(null);
+            phieu.setXacNhanHaiBen(false);
+            phieu.setTrangThai("DA_XAC_NHAN");
+        }
+        return phieu;
     }
 
     public PhieuHeader createPhieuNhapHeader(

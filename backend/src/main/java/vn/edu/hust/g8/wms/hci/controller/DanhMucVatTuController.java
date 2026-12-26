@@ -20,6 +20,7 @@ import vn.edu.hust.g8.wms.pd.danhmuc.Kho;
 import vn.edu.hust.g8.wms.pd.danhmuc.TonKho;
 import vn.edu.hust.g8.wms.pd.danhmuc.VatTu;
 import vn.edu.hust.g8.wms.pd.danhmuc.ViTriKho;
+import vn.edu.hust.g8.wms.pd.quantri.PhongBan;
 
 import java.util.List;
 
@@ -105,9 +106,36 @@ public class DanhMucVatTuController {
         return ApiResponse.ok("Cập nhật trạng thái vật tư thành công", danhMucVatTuService.updateItemStatus(maVt, request));
     }
 
+    @GetMapping("/departments")
+    public ApiResponse<List<PhongBan>> listLookupDepartments() {
+        return ApiResponse.ok(danhMucVatTuService.listLookupDepartments());
+    }
+
     @GetMapping("/warehouses")
     public ApiResponse<List<Kho>> listWarehouses() {
         return ApiResponse.ok(danhMucVatTuService.listWarehouses());
+    }
+
+    @PostMapping("/warehouses")
+    @PreAuthorize("hasRole('WAREHOUSE_MGR')")
+    public ApiResponse<Kho> createWarehouse(@Valid @RequestBody DanhMucDtos.WarehouseRequest request) {
+        return ApiResponse.ok("Thêm kho thành công", danhMucVatTuService.createWarehouse(request));
+    }
+
+    @PutMapping("/warehouses/{maKho}")
+    @PreAuthorize("hasRole('WAREHOUSE_MGR')")
+    public ApiResponse<Kho> updateWarehouse(
+            @PathVariable String maKho,
+            @Valid @RequestBody DanhMucDtos.WarehouseRequest request
+    ) {
+        return ApiResponse.ok("Cập nhật kho thành công", danhMucVatTuService.updateWarehouse(maKho, request));
+    }
+
+    @DeleteMapping("/warehouses/{maKho}")
+    @PreAuthorize("hasRole('WAREHOUSE_MGR')")
+    public ApiResponse<Void> deleteWarehouse(@PathVariable String maKho) {
+        danhMucVatTuService.deleteWarehouse(maKho);
+        return ApiResponse.okMessage("Xóa kho thành công");
     }
 
     @PostMapping("/warehouses/{maKho}/locations")
@@ -117,6 +145,26 @@ public class DanhMucVatTuController {
             @Valid @RequestBody DanhMucDtos.LocationRequest request
     ) {
         return ApiResponse.ok("Thêm vị trí lưu kho thành công", danhMucVatTuService.createLocation(maKho, request));
+    }
+
+    @PutMapping("/warehouses/{maKho}/locations/{maViTri}")
+    @PreAuthorize("hasRole('WAREHOUSE_MGR')")
+    public ApiResponse<ViTriKho> updateLocation(
+            @PathVariable String maKho,
+            @PathVariable String maViTri,
+            @Valid @RequestBody DanhMucDtos.LocationRequest request
+    ) {
+        return ApiResponse.ok("Cập nhật vị trí lưu kho thành công", danhMucVatTuService.updateLocation(maKho, maViTri, request));
+    }
+
+    @DeleteMapping("/warehouses/{maKho}/locations/{maViTri}")
+    @PreAuthorize("hasRole('WAREHOUSE_MGR')")
+    public ApiResponse<Void> deleteLocation(
+            @PathVariable String maKho,
+            @PathVariable String maViTri
+    ) {
+        danhMucVatTuService.deleteLocation(maKho, maViTri);
+        return ApiResponse.okMessage("Xóa vị trí lưu kho thành công");
     }
 
     @GetMapping("/stocks")

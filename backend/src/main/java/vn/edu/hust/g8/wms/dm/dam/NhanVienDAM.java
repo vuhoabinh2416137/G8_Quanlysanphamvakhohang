@@ -71,6 +71,17 @@ public class NhanVienDAM extends AbstractDAM<NhanVien, String> {
         return existsByField("email", email, excludeMaNv);
     }
 
+    public List<String> findEmailsByRole(String maVaiTro) {
+        return queryMappedList(
+                "SELECT DISTINCT nv.email FROM nhan_vien nv " +
+                        "JOIN tai_khoan tk ON tk.ma_nv = nv.ma_nv " +
+                        "JOIN tai_khoan_vai_tro tkvt ON tkvt.ten_dang_nhap = tk.ten_dang_nhap " +
+                        "WHERE tkvt.ma_vai_tro = ? AND tk.trang_thai = 'HOAT_DONG' AND nv.email IS NOT NULL",
+                rs -> rs.getString("email"),
+                maVaiTro
+        );
+    }
+
     private boolean existsByField(String column, String value, String excludeMaNv) {
         if (value == null || value.isBlank()) {
             return false;

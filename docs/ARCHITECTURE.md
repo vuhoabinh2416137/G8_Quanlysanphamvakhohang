@@ -83,16 +83,16 @@ Chi tiết triển khai tại [database/schema.sql](../database/schema.sql), [da
 
 ### 4.1 Các Nhóm Endpoint REST API Cốt lõi (`/api/v1/**`)
 
-| Phân hệ / UC | Nhóm Endpoint | Phương thức chính | Quyền RBAC yêu cầu |
-|:--|:--|:--|:--|
-| **Xác thực nền tảng** | `/api/v1/auth/**` | `POST /login`, `POST /change-password` | Public (`login`), Authenticated (`change-password`) |
-| **UC01 — Quản trị** | `/api/v1/admin/**` | `GET/POST /employees`, `POST /users-rbac`, `PUT /users/{id}/roles`, `GET /departments`, `GET /audit-logs` | `ROLE_ADMIN` |
-| **UC02 — Danh mục & VT** | `/api/v1/catalog/**` | `GET/PUT /categories`, `GET/POST/PUT /items`, `PATCH /items/{maVT}/status`, `PUT /stock-thresholds` | `ROLE_WAREHOUSE_MGR` (ghi), mọi vai trò nội bộ (đọc) |
-| **UC03 — Lập Yêu cầu** | `/api/v1/allocations/requests/**` | `GET/POST /requests`, `DELETE /requests/{maYC}` | `ROLE_DEPT_STAFF` |
-| **UC04 — Thẩm định** | `/api/v1/allocations/approvals/**` | `GET /approvals/pending`, `PUT /requests/{maYC}/decision` | `ROLE_WAREHOUSE_MGR` |
-| **UC05 — Nhập kho** | `/api/v1/warehouse/imports/**` | `GET/POST /imports`, `GET /imports/{maPNK}` | `ROLE_WAREHOUSE_STAFF` |
-| **UC06 — Xuất kho** | `/api/v1/warehouse/exports/**` | `GET/POST /exports`, `POST /exports/{maPXK}/handover` | `ROLE_WAREHOUSE_STAFF` |
-| **UC07 — Kiểm kê & BC** | `/api/v1/inventory/audits/**`, `/api/v1/reports/**` | `POST /audits`, `PUT /audits/{maPhien}/counts`, `PUT /audits/{maPhien}/approve`, `GET /reports/xnt` | `ROLE_WAREHOUSE_MGR` (mở/duyệt/báo cáo), `ROLE_WAREHOUSE_STAFF` (kiểm đếm) |
+| Phân hệ / UC | Controller | Nhóm Endpoint | Phương thức chính | Quyền RBAC yêu cầu (`BR02`) |
+|:--|:--|:--|:--|:--|
+| **Xác thực nền tảng** | `AuthController` | `/api/v1/auth/**` | `POST /login`, `GET /me`, `POST /change-password` | Public (`login`), Authenticated (`me`, `change-password`) |
+| **UC01 — Quản trị** | `QuanTriController` | `/api/v1/admin/**` | `departments`, `employees`, `users`, `PUT /users/{u}/roles`, `GET /roles`, `GET /permissions`, `PUT /roles/{id}/permissions`, `GET /audit-logs` | `ROLE_ADMIN` |
+| **UC02 — Danh mục & VT** | `DanhMucVatTuController` | `/api/v1/catalog/**` | `GET /departments`, `categories`, `items`, `PATCH /items/{maVt}/status`, `warehouses`, `locations`, `stocks`, `PUT /stocks/thresholds` | `ROLE_WAREHOUSE_MGR` (ghi), mọi vai trò nội bộ (đọc) |
+| **UC03 — Lập Yêu cầu** | `YeuCauCapPhatController` | `/api/v1/allocations/requests/**` | `GET/POST /requests`, `PUT /requests/{maYc}`, `POST /requests/{maYc}/submit`, `POST /requests/{maYc}/cancel` | `ROLE_DEPT_STAFF` (ghi & phạm vi PB), `WAREHOUSE_MGR`/`WAREHOUSE_STAFF` (đọc) |
+| **UC04 — Thẩm định** | `YeuCauCapPhatController` | `/api/v1/allocations/**` | `GET /approvals/pending`, `PUT /requests/{maYc}/decision` | `ROLE_WAREHOUSE_MGR` |
+| **UC05 — Nhập kho** | `NhapKhoController` | `/api/v1/warehouse/imports/**` | `GET/POST /imports`, `GET /imports/{maPnk}` | `ROLE_WAREHOUSE_STAFF` (ghi), `WAREHOUSE_MGR` (đọc) |
+| **UC06 — Xuất kho** | `XuatKhoController` | `/api/v1/warehouse/exports/**` | `GET/POST /exports`, `POST /exports/{maPxk}/handover`, `POST /exports/{maPxk}/cancel` | `ROLE_WAREHOUSE_STAFF` (tạo/hủy/ký), `ROLE_DEPT_STAFF` (ký nhận/đọc PB), `WAREHOUSE_MGR` (đọc) |
+| **UC07 — Kiểm kê & BC** | `KiemKeBaoCaoController` | `/api/v1/inventory/audits/**`, `/api/v1/reports/**` | `audits` (`create`, `start`, `counts`, `explanations`, `recount`, `cancel`, `approve`, `export`), `reports` (`xnt`, `xnt/export`, `stock-cards`, `low-stock`, `allocations-by-dept`, `allocations-by-dept/export`) | `ROLE_WAREHOUSE_MGR` (mở/giải trình/duyệt/hủy/XNT/phòng ban), `ROLE_WAREHOUSE_STAFF` (đếm/thẻ kho/tồn thấp) |
 
 ### 4.2 Bảo mật & Giao dịch Đồng thời
 - **JWT Stateless + BCrypt:** Mật khẩu băm bằng BCrypt (`BR01`), khóa tài khoản sau 5 lần sai (`BR03`), bắt buộc đổi mật khẩu lần đầu (`BR40`).

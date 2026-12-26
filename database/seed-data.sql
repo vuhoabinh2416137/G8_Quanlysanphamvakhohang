@@ -112,15 +112,15 @@ INSERT INTO ton_kho (ma_kho, ma_vt, so_luong_thuc_te, so_luong_da_giu_cho, nguon
 ('KHO-TT-01', 'VT-GIAY-A4', 53, 0, 50, 500, FALSE, '2026-10-30 17:05:00'),
 ('KHO-TT-01', 'VT-MUC-HP85A', 2, 0, 3, 50, FALSE, '2026-10-18 15:40:00'),
 ('KHO-TT-01', 'VT-DELL-OPT', 25, 0, 5, 100, FALSE, '2026-10-01 09:00:00'),
-('KHO-TT-01', 'VT-CANON-2900', 12, 2, 3, 40, FALSE, '2026-10-01 09:00:00'),
+('KHO-TT-01', 'VT-CANON-2900', 12, 0, 3, 40, FALSE, '2026-10-01 09:00:00'),
 ('KHO-TT-01', 'VT-LOGI-M331', 40, 0, 10, 200, FALSE, '2026-10-01 09:00:00'),
 ('KHO-CN-01', 'VT-GIAY-A4', 42, 0, 15, 300, FALSE, '2026-10-18 14:05:00'),
 ('KHO-CN-01', 'VT-DELL-OPT', 10, 0, 3, 50, FALSE, '2026-10-01 09:00:00');
 
 -- 13. Yêu cầu cấp phát vật tư (Snapshot UC03/UC04/UC06)
-INSERT INTO yeu_cau_cap_phat (ma_yeu_cau, ma_phong_ban, ma_nv_yeu_cau, ngay_yeu_cau, ngay_mong_muon_nhan, muc_dich_su_dung, ly_do_tu_choi, trang_thai) VALUES
-('YC-20261018-015', 'PB-KT', 'NV002', '2026-10-18 09:15:00', '2026-10-19', 'Cấp phát giấy in A4 và mực in HP 85A phục vụ công tác kỹ thuật quý IV/2026', NULL, 'HOAN_THANH'),
-('YC-20261020-003', 'PB-HC', 'NV001', '2026-10-20 08:45:00', '2026-10-22', 'Trang bị máy in bổ sung cho bộ phận văn thư hành chính', NULL, 'CHO_DUYET');
+INSERT INTO yeu_cau_cap_phat (ma_yeu_cau, ma_phong_ban, ma_nv_yeu_cau, ma_kho_duyet, ngay_yeu_cau, ngay_mong_muon_nhan, muc_dich_su_dung, ly_do_tu_choi, trang_thai) VALUES
+('YC-20261018-015', 'PB-KT', 'NV002', 'KHO-TT-01', '2026-10-18 09:15:00', '2026-10-19', 'Cấp phát giấy in A4 và mực in HP 85A phục vụ công tác kỹ thuật quý IV/2026', NULL, 'HOAN_THANH'),
+('YC-20261020-003', 'PB-HC', 'NV001', NULL, '2026-10-20 08:45:00', '2026-10-22', 'Trang bị máy in bổ sung cho bộ phận văn thư hành chính', NULL, 'CHO_DUYET');
 
 -- 14. Chi tiết yêu cầu cấp phát
 INSERT INTO chi_tiet_yeu_cau (ma_yeu_cau, ma_vt, so_luong_yeu_cau, so_luong_duyet, ghi_chu) VALUES
@@ -148,7 +148,7 @@ INSERT INTO phieu_nhap_kho (ma_phieu_nhap, ma_kho, ma_kho_nguon, ma_nv_nhap, ma_
 
 -- 19. Chi tiết mục nhập kho
 INSERT INTO muc_nhap_kho (ma_phieu_nhap, ma_vt, ma_vi_tri, so_luong_giao, so_luong_thuc_nhan, ghi_chu) VALUES
-('PNK-20261001-001', 'VT-GIAY-A4', 'A-01-2-03', 85, 85, 'Nhập đủ lô giấy in A4 chuẩn 70gsm'),
+('PNK-20261001-001', 'VT-GIAY-A4', 'A-01-2-03', 95, 95, 'Nhập đủ lô giấy in A4 chuẩn 70gsm'),
 ('PNK-20261001-001', 'VT-MUC-HP85A', 'C-02-1-01', 4, 4, 'Nhập đủ 04 hộp mực HP 85A nguyên niêm phong'),
 ('PNK-20261018-042', 'VT-GIAY-A4', 'CN-A-01-1-01', 30, 30, 'MNK01: Nhận đủ 30 Ram điều chuyển từ Kho Trung tâm');
 
@@ -161,15 +161,17 @@ INSERT INTO phieu_xuat_kho (ma_phieu_xuat, ma_kho, ma_yeu_cau, ma_kho_nhan, ma_p
 -- 21. Chi tiết mục xuất kho
 INSERT INTO muc_xuat_kho (ma_phieu_xuat, ma_vt, ma_vi_tri, so_luong_duyet, so_luong_thuc_xuat, ghi_chu) VALUES
 ('PXK-20261018-027', 'VT-GIAY-A4', 'A-01-2-03', 30, 30, 'Xuất điều chuyển sang KHO-CN-01'),
+('PXK-20261018-028', 'VT-GIAY-A4', 'A-01-2-03', 10, 10, 'Bàn giao 10 Ram giấy A4 cho đại diện Phòng Kỹ thuật'),
 ('PXK-20261018-028', 'VT-MUC-HP85A', 'C-02-1-01', 2, 2, 'Bàn giao 2 hộp mực HP 85A cho đại diện Phòng Kỹ thuật'),
 ('PCB-20261030-001', 'VT-GIAY-A4', 'A-01-2-03', 2, 2, 'Điều chỉnh giảm 2 Ram do kiểm kê thiếu');
 
 -- 22. Thẻ kho - Sổ cái biến động tồn kho bất biến
 INSERT INTO the_kho (ma_kho, ma_vt, loai_giao_dich, so_luong_phat_sinh, ton_sau_giao_dich, ma_chung_tu, thoi_diem) VALUES
-('KHO-TT-01', 'VT-GIAY-A4', 'NHAP_KHO', 85, 85, 'PNK-20261001-001', '2026-10-01 09:00:00'),
+('KHO-TT-01', 'VT-GIAY-A4', 'NHAP_KHO', 95, 95, 'PNK-20261001-001', '2026-10-01 09:00:00'),
 ('KHO-TT-01', 'VT-MUC-HP85A', 'NHAP_KHO', 4, 4, 'PNK-20261001-001', '2026-10-01 09:00:00'),
-('KHO-TT-01', 'VT-GIAY-A4', 'XUAT_KHO', -30, 55, 'PXK-20261018-027', '2026-10-18 11:30:00'),
+('KHO-TT-01', 'VT-GIAY-A4', 'XUAT_KHO', -30, 65, 'PXK-20261018-027', '2026-10-18 11:30:00'),
 ('KHO-CN-01', 'VT-GIAY-A4', 'NHAP_KHO', 30, 42, 'PNK-20261018-042', '2026-10-18 14:05:00'),
+('KHO-TT-01', 'VT-GIAY-A4', 'XUAT_KHO', -10, 55, 'PXK-20261018-028', '2026-10-18 15:40:00'),
 ('KHO-TT-01', 'VT-MUC-HP85A', 'XUAT_KHO', -2, 2, 'PXK-20261018-028', '2026-10-18 15:40:00'),
 ('KHO-TT-01', 'VT-GIAY-A4', 'KIEM_KE_THIEU', -2, 53, 'PCB-20261030-001', '2026-10-30 17:05:00');
 

@@ -93,6 +93,66 @@ public abstract class AbstractDAM<T, ID> {
         }
     }
 
+    @FunctionalInterface
+    protected interface RowMapperFn<R> {
+        R map(ResultSet rs) throws SQLException;
+    }
+
+    protected <R> List<R> queryMappedList(String sql, RowMapperFn<R> mapper, Object... params) {
+        Connection conn = getConnection();
+        PreparedStatement stmt = null;
+        ResultSet rs = null;
+        try {
+            stmt = conn.prepareStatement(sql);
+            bindParameters(stmt, params);
+            rs = stmt.executeQuery();
+            List<R> results = new ArrayList<>();
+            while (rs.next()) {
+                results.add(mapper.map(rs));
+            }
+            return results;
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Lỗi truy vấn danh sách CSDL: " + ex.getMessage(), ex);
+        } finally {
+            mutedClose(conn, stmt, rs);
+        }
+    }
+
+    protected <R> Optional<R> queryMappedOne(String sql, RowMapperFn<R> mapper, Object... params) {
+        Connection conn = getConnection();
+        PreparedStatement stmt = null;
+        ResultSet rs = null;
+        try {
+            stmt = conn.prepareStatement(sql);
+            bindParameters(stmt, params);
+            rs = stmt.executeQuery();
+            if (rs.next()) {
+                return Optional.ofNullable(mapper.map(rs));
+            }
+            return Optional.empty();
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Lỗi truy vấn bản ghi CSDL: " + ex.getMessage(), ex);
+        } finally {
+            mutedClose(conn, stmt, rs);
+        }
+    }
+
+    protected int queryInt(String sql, Object... params) {
+        Connection conn = getConnection();
+        PreparedStatement stmt = null;
+        ResultSet rs = null;
+        try {
+            stmt = conn.prepareStatement(sql);
+            bindParameters(stmt, params);
+            rs = stmt.executeQuery();
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Lỗi truy vấn số lượng CSDL: " + ex.getMessage(), ex);
+        } finally {
+            mutedClose(conn, stmt, rs);
+        }
+    }
+
     protected int executeUpdate(String sql, Object... params) {
         Connection conn = getConnection();
         PreparedStatement stmt = null;

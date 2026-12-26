@@ -59,4 +59,15 @@ public class EmailNotificationService {
         );
         sendNotification(to, subject, body);
     }
+
+    public void sendNewAllocationRequestEmail(String to, String maYeuCau, String maPhongBan, String mucDich) {
+        String subject = "[G8 WMS] Yêu cầu cấp phát mới chờ duyệt: " + maYeuCau;
+        String body = String.format(
+                "Phòng ban %s vừa gửi yêu cầu cấp phát %s chờ thẩm định.%nMục đích: %s",
+                maPhongBan,
+                maYeuCau,
+                mucDich != null ? mucDich : "(Không có)"
+        );
+        sendNotification(to, subject, body);
+    }
 }

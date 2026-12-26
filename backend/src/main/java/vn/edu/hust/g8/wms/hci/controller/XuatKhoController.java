@@ -29,7 +29,7 @@ public class XuatKhoController {
     }
 
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('WAREHOUSE_STAFF','WAREHOUSE_MGR','DEPT_STAFF')")
     public ResponseEntity<ApiResponse<List<PhieuXuatKho>>> listExports(
             @RequestParam(required = false) String maKho,
             @RequestParam(required = false) String lyDoXuat,
@@ -39,13 +39,13 @@ public class XuatKhoController {
     }
 
     @GetMapping("/{maPhieuXuat}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('WAREHOUSE_STAFF','WAREHOUSE_MGR','DEPT_STAFF')")
     public ResponseEntity<ApiResponse<PhieuXuatKho>> getExportDetail(@PathVariable String maPhieuXuat) {
         return ResponseEntity.ok(ApiResponse.ok(xuatKhoService.getExportDetail(maPhieuXuat)));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('WAREHOUSE_STAFF','WAREHOUSE_MGR')")
+    @PreAuthorize("hasRole('WAREHOUSE_STAFF')")
     public ResponseEntity<ApiResponse<PhieuXuatKho>> createExport(@Valid @RequestBody TaoPhieuXuatRequest request) {
         PhieuXuatKho created = xuatKhoService.createExport(request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -53,9 +53,16 @@ public class XuatKhoController {
     }
 
     @PostMapping("/{maPhieuXuat}/handover")
-    @PreAuthorize("hasAnyRole('WAREHOUSE_STAFF','DEPT_STAFF','WAREHOUSE_MGR')")
+    @PreAuthorize("hasAnyRole('WAREHOUSE_STAFF','DEPT_STAFF')")
     public ResponseEntity<ApiResponse<PhieuXuatKho>> confirmHandover(@PathVariable String maPhieuXuat) {
         PhieuXuatKho updated = xuatKhoService.confirmHandover(maPhieuXuat);
         return ResponseEntity.ok(ApiResponse.ok("Xác nhận bàn giao hai bên thành công", updated));
+    }
+
+    @PostMapping("/{maPhieuXuat}/cancel")
+    @PreAuthorize("hasRole('WAREHOUSE_STAFF')")
+    public ResponseEntity<ApiResponse<PhieuXuatKho>> cancelExport(@PathVariable String maPhieuXuat) {
+        PhieuXuatKho cancelled = xuatKhoService.cancelExport(maPhieuXuat);
+        return ResponseEntity.ok(ApiResponse.ok("Hủy phiếu xuất kho và giải phóng giữ chỗ thành công", cancelled));
     }
 }

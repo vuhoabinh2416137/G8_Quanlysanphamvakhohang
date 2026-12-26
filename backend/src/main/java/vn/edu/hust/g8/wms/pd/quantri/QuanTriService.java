@@ -280,6 +280,40 @@ public class QuanTriService {
     }
 
     @Transactional(readOnly = true)
+    public List<Quyen> listPermissions() {
+        return quyenDAM.getAll();
+    }
+
+    @Transactional
+    public VaiTro updateRolePermissions(String maVaiTro, QuantriDtos.UpdateRolePermissionsRequest req) {
+        VaiTro role = vaiTroDAM.getById(maVaiTro)
+                .orElseThrow(() -> new ResourceNotFoundException("Vai trò không tồn tại: " + maVaiTro));
+        List<String> requested = req != null && req.getPermissions() != null ? req.getPermissions() : List.of();
+        List<String> normalized = new ArrayList<>();
+        for (String permCode : requested) {
+            if (permCode == null || permCode.isBlank()) {
+                continue;
+            }
+            String trimmed = permCode.trim();
+            if (quyenDAM.getById(trimmed).isEmpty()) {
+                throw new ResourceNotFoundException("Quyền không tồn tại: " + trimmed);
+            }
+            if (!normalized.contains(trimmed)) {
+                normalized.add(trimmed);
+            }
+        }
+        vaiTroDAM.replacePermissions(maVaiTro, normalized);
+        role.setPermissions(quyenDAM.findByRole(maVaiTro));
+        auditLogRecorder.record(
+                SecurityUtils.getCurrentUsername(),
+                "UPDATE_ROLE_PERMISSIONS",
+                "vai_tro:" + maVaiTro + " -> " + String.join(",", normalized),
+                SecurityUtils.getClientIp()
+        );
+        return role;
+    }
+
+    @Transactional(readOnly = true)
     public List<NhatKyKiemToan> listAuditLogs(String tenDangNhap, String hanhDong, Integer limit) {
         int safeLimit = limit != null ? limit : 100;
         return nhatKyKiemToanDAM.search(tenDangNhap, hanhDong, safeLimit);

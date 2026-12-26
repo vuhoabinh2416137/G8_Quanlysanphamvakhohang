@@ -1,6 +1,5 @@
 package vn.edu.hust.g8.wms.dm.dam;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.edu.hust.g8.wms.pd.common.LoaiChenhLech;
 import vn.edu.hust.g8.wms.pd.kiemkebaocao.MucKiemKe;
@@ -26,11 +25,8 @@ public class PhienKiemKeDAM extends AbstractDAM<PhienKiemKe, String> {
             LEFT JOIN nhan_vien nv ON nv.ma_nv = p.truong_ban_kk
             """;
 
-    private final JdbcTemplate jdbcTemplate;
-
-    public PhienKiemKeDAM(DataSource dataSource, JdbcTemplate jdbcTemplate) {
+    public PhienKiemKeDAM(DataSource dataSource) {
         super(dataSource);
-        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -72,7 +68,7 @@ public class PhienKiemKeDAM extends AbstractDAM<PhienKiemKe, String> {
                 WHERE m.ma_phien = ?
                 ORDER BY m.id ASC
                 """;
-        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+        return queryMappedList(sql, rs -> {
             MucKiemKe item = new MucKiemKe();
             item.setId(rs.getLong("id"));
             item.setMaPhien(rs.getString("ma_phien"));
@@ -91,14 +87,14 @@ public class PhienKiemKeDAM extends AbstractDAM<PhienKiemKe, String> {
 
     public List<String> findBalanceDocCodes(String maPhien) {
         List<String> codes = new ArrayList<>();
-        codes.addAll(jdbcTemplate.queryForList(
+        codes.addAll(queryMappedList(
                 "SELECT ma_phieu_nhap FROM phieu_nhap_kho WHERE ma_phien_kiem_ke = ? ORDER BY ma_phieu_nhap",
-                String.class,
+                rs -> rs.getString("ma_phieu_nhap"),
                 maPhien
         ));
-        codes.addAll(jdbcTemplate.queryForList(
+        codes.addAll(queryMappedList(
                 "SELECT ma_phieu_xuat FROM phieu_xuat_kho WHERE ma_phien_kiem_ke = ? ORDER BY ma_phieu_xuat",
-                String.class,
+                rs -> rs.getString("ma_phieu_xuat"),
                 maPhien
         ));
         return codes;
@@ -141,7 +137,7 @@ public class PhienKiemKeDAM extends AbstractDAM<PhienKiemKe, String> {
                 WHERE tk.ma_kho = ?
                 ORDER BY tk.ma_vt ASC
                 """;
-        return jdbcTemplate.update(sql, maPhien, maKho);
+        return executeUpdate(sql, maPhien, maKho);
     }
 
     public int updateMucKiemKeCount(String maPhien, String maVt, int soLuongThucTe, String lyDoChenhLech) {
@@ -150,7 +146,16 @@ public class PhienKiemKeDAM extends AbstractDAM<PhienKiemKe, String> {
                 SET so_luong_thuc_te = ?, ly_do_chenh_lech = ?
                 WHERE ma_phien = ? AND ma_vt = ?
                 """;
-        return jdbcTemplate.update(sql, soLuongThucTe, lyDoChenhLech, maPhien, maVt);
+        return executeUpdate(sql, soLuongThucTe, lyDoChenhLech, maPhien, maVt);
+    }
+
+    public int updateMucKiemKeExplanation(String maPhien, String maVt, String lyDoChenhLech) {
+        String sql = """
+                UPDATE muc_kiem_ke
+                SET ly_do_chenh_lech = ?
+                WHERE ma_phien = ? AND ma_vt = ?
+                """;
+        return executeUpdate(sql, lyDoChenhLech, maPhien, maVt);
     }
 
     public int updateTrangThai(String maPhien, String trangThai, LocalDateTime ngayHoanTat) {
@@ -170,26 +175,22 @@ public class PhienKiemKeDAM extends AbstractDAM<PhienKiemKe, String> {
     }
 
     public boolean hasActiveSessionForKho(String maKho) {
-        Integer count = jdbcTemplate.queryForObject(
+        return queryInt(
                 "SELECT COUNT(*) FROM phien_kiem_ke WHERE ma_kho = ? AND trang_thai IN ('MOI_TAO', 'DANG_KIEM_DEM', 'CHO_DUYET_KQ')",
-                Integer.class,
                 maKho
-        );
-        return count != null && count > 0;
+        ) > 0;
     }
 
     public boolean existsKho(String maKho) {
-        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM kho WHERE ma_kho = ?", Integer.class, maKho);
-        return count != null && count > 0;
+        return queryInt("SELECT COUNT(*) FROM kho WHERE ma_kho = ?", maKho) > 0;
     }
 
     public Optional<String> findMaNvByUsername(String tenDangNhap) {
-        List<String> list = jdbcTemplate.query(
+        return queryMappedOne(
                 "SELECT ma_nv FROM tai_khoan WHERE ten_dang_nhap = ?",
-                (rs, rowNum) -> rs.getString("ma_nv"),
+                rs -> rs.getString("ma_nv"),
                 tenDangNhap
         );
-        return list.stream().findFirst();
     }
 
     @Override

@@ -316,6 +316,19 @@ public final class QuantriDtos {
         }
     }
 
+    public static class UpdateRolePermissionsRequest {
+        @jakarta.validation.constraints.NotNull(message = "Danh sách quyền không được null")
+        private List<String> permissions;
+
+        public List<String> getPermissions() {
+            return permissions;
+        }
+
+        public void setPermissions(List<String> permissions) {
+            this.permissions = permissions;
+        }
+    }
+
     public static class UpdateRolesRequest {
         @NotEmpty(message = "Danh sách vai trò không được rỗng")
         private List<String> roles;

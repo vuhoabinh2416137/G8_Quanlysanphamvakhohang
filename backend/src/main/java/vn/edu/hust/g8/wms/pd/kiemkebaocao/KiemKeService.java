@@ -9,6 +9,7 @@ import vn.edu.hust.g8.wms.foundation.BusinessException;
 import vn.edu.hust.g8.wms.foundation.ConflictException;
 import vn.edu.hust.g8.wms.foundation.IdGenerator;
 import vn.edu.hust.g8.wms.foundation.ResourceNotFoundException;
+import vn.edu.hust.g8.wms.foundation.XlsxExportHelper;
 import vn.edu.hust.g8.wms.pa.security.SecurityUtils;
 import vn.edu.hust.g8.wms.pd.common.LyDoNhap;
 import vn.edu.hust.g8.wms.pd.common.LyDoXuat;
@@ -23,6 +24,7 @@ import vn.edu.hust.g8.wms.pd.vanhanhkho.MucXuatKho;
 import vn.edu.hust.g8.wms.pd.vanhanhkho.PhieuNhapKho;
 import vn.edu.hust.g8.wms.pd.vanhanhkho.PhieuXuatKho;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,6 +91,7 @@ public class KiemKeService {
             );
         }
 
+        boolean startNow = !Boolean.FALSE.equals(request.getBatDauNgay());
         String actorUsername = SecurityUtils.getCurrentUsername();
         String actorMaNv = resolveActorMaNv(actorUsername);
         String maPhien = idGenerator.nextCode("PKK", "phien_kiem_ke", "ma_phien");
@@ -100,22 +103,44 @@ public class KiemKeService {
         phien.setThanhVienBanKk(request.getThanhVienBanKk());
         phien.setNgayBatDau(LocalDateTime.now());
         phien.setPhamVi(request.getPhamVi());
-        phien.setTrangThai(TrangThaiKiemKe.DANG_KIEM_DEM.name());
+        phien.setTrangThai(startNow ? TrangThaiKiemKe.DANG_KIEM_DEM.name() : TrangThaiKiemKe.MOI_TAO.name());
 
         phienKiemKeDAM.add(phien);
-        phienKiemKeDAM.snapshotTonKhoToMucKiemKe(maPhien, maKho);
 
-        // BR27: Khóa xuất/nhập kho trong suốt phiên kiểm kê
-        tonKhoService.khoaKhoKiemKe(maKho, true, actorUsername);
+        if (startNow) {
+            phienKiemKeDAM.snapshotTonKhoToMucKiemKe(maPhien, maKho);
+            // BR27: Khóa xuất/nhập kho trong suốt phiên kiểm kê
+            tonKhoService.khoaKhoKiemKe(maKho, true, actorUsername);
+        }
 
         auditLogRecorder.record(
                 actorUsername,
                 "CREATE_STOCK_AUDIT",
-                "phien_kiem_ke:" + maPhien + " (" + maKho + ")",
+                "phien_kiem_ke:" + maPhien + " (" + maKho + ", " + phien.getTrangThai() + ")",
                 SecurityUtils.getClientIp()
         );
 
         return phienKiemKeDAM.getById(maPhien).orElse(phien);
+    }
+
+    @Transactional
+    public PhienKiemKe startAudit(String maPhien) {
+        PhienKiemKe phien = phienKiemKeDAM.getById(maPhien)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiên kiểm kê: " + maPhien));
+        if (!TrangThaiKiemKe.MOI_TAO.name().equals(phien.getTrangThai())) {
+            throw new BusinessException("Chỉ có thể bắt đầu phiên kiểm kê đang ở trạng thái MOI_TAO");
+        }
+        String actorUsername = SecurityUtils.getCurrentUsername();
+        phienKiemKeDAM.snapshotTonKhoToMucKiemKe(maPhien, phien.getMaKho());
+        phienKiemKeDAM.updateTrangThai(maPhien, TrangThaiKiemKe.DANG_KIEM_DEM.name(), null);
+        tonKhoService.khoaKhoKiemKe(phien.getMaKho(), true, actorUsername);
+        auditLogRecorder.record(
+                actorUsername,
+                "START_STOCK_AUDIT",
+                "phien_kiem_ke:" + maPhien,
+                SecurityUtils.getClientIp()
+        );
+        return phienKiemKeDAM.getById(maPhien).orElseThrow();
     }
 
     @Transactional
@@ -157,6 +182,44 @@ public class KiemKeService {
         return phienKiemKeDAM.getById(maPhien).orElseThrow();
     }
 
+    /**
+     * BR28: Cho phép Quản lý kho cập nhật giải trình chênh lệch ở trạng thái CHO_DUYET_KQ sau bước đếm mù.
+     */
+    @Transactional
+    public PhienKiemKe updateExplanations(String maPhien, CapNhatKiemDemRequest request) {
+        PhienKiemKe phien = phienKiemKeDAM.getById(maPhien)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiên kiểm kê: " + maPhien));
+
+        if (!TrangThaiKiemKe.CHO_DUYET_KQ.name().equals(phien.getTrangThai())) {
+            throw new BusinessException(
+                    "Chỉ có thể cập nhật giải trình chênh lệch khi phiên đang ở trạng thái CHO_DUYET_KQ"
+            );
+        }
+
+        Set<String> validMaVt = phien.getItems().stream()
+                .map(MucKiemKe::getMaVt)
+                .collect(Collectors.toSet());
+
+        for (CapNhatKiemDemRequest.MucKiemDemInput input : request.getItems()) {
+            String maVt = input.getMaVt().trim();
+            if (!validMaVt.contains(maVt)) {
+                throw new BusinessException("Vật tư " + maVt + " không nằm trong danh sách kiểm kê của phiên " + maPhien);
+            }
+            String reason = input.getLyDoChenhLech() != null ? input.getLyDoChenhLech().trim() : null;
+            phienKiemKeDAM.updateMucKiemKeExplanation(maPhien, maVt, reason);
+        }
+
+        String actorUsername = SecurityUtils.getCurrentUsername();
+        auditLogRecorder.record(
+                actorUsername,
+                "UPDATE_AUDIT_EXPLANATIONS",
+                "phien_kiem_ke:" + maPhien,
+                SecurityUtils.getClientIp()
+        );
+
+        return phienKiemKeDAM.getById(maPhien).orElseThrow();
+    }
+
     @Transactional
     public PhienKiemKe requestRecount(String maPhien) {
         PhienKiemKe phien = phienKiemKeDAM.getById(maPhien)
@@ -175,6 +238,36 @@ public class KiemKeService {
                 actorUsername,
                 "RECOUNT_STOCK_AUDIT",
                 "phien_kiem_ke:" + maPhien,
+                SecurityUtils.getClientIp()
+        );
+
+        return phienKiemKeDAM.getById(maPhien).orElseThrow();
+    }
+
+    /**
+     * UC07 Alt Flow A2: Hủy phiên kiểm kê ở trạng thái MOI_TAO hoặc DANG_KIEM_DEM và mở khóa kho.
+     */
+    @Transactional
+    public PhienKiemKe cancelAudit(String maPhien) {
+        PhienKiemKe phien = phienKiemKeDAM.getById(maPhien)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiên kiểm kê: " + maPhien));
+        if (!TrangThaiKiemKe.MOI_TAO.name().equals(phien.getTrangThai())
+                && !TrangThaiKiemKe.DANG_KIEM_DEM.name().equals(phien.getTrangThai())) {
+            throw new BusinessException(
+                    "Chỉ có thể hủy phiên kiểm kê ở trạng thái MOI_TAO hoặc DANG_KIEM_DEM"
+            );
+        }
+
+        String actorUsername = SecurityUtils.getCurrentUsername();
+        phienKiemKeDAM.updateTrangThai(maPhien, TrangThaiKiemKe.DA_HUY.name(), LocalDateTime.now());
+        if (TrangThaiKiemKe.DANG_KIEM_DEM.name().equals(phien.getTrangThai())) {
+            tonKhoService.khoaKhoKiemKe(phien.getMaKho(), false, actorUsername);
+        }
+
+        auditLogRecorder.record(
+                actorUsername,
+                "CANCEL_STOCK_AUDIT",
+                "phien_kiem_ke:" + maPhien + " (DA_HUY)",
                 SecurityUtils.getClientIp()
         );
 
@@ -221,18 +314,14 @@ public class KiemKeService {
 
         // BR29: Tự động sinh phiếu cân bằng PCB-YYYYMMDD-XXX cho dòng thừa (nhập) và dòng thiếu (xuất)
         if (!thuaItems.isEmpty()) {
-            PhieuKhoFactory.PhieuHeader headerNhap = phieuKhoFactory.createPhieuNhapHeader(
-                    phien.getMaKho(), LyDoNhap.KIEM_KE_THUA, actorMaNv, maPhien
+            PhieuNhapKho pcbNhap = phieuKhoFactory.createPhieuNhap(
+                    phien.getMaKho(),
+                    null,
+                    LyDoNhap.KIEM_KE_THUA,
+                    actorMaNv,
+                    maPhien,
+                    "Phiếu cân bằng kiểm kê tăng từ phiên " + maPhien
             );
-            PhieuNhapKho pcbNhap = new PhieuNhapKho();
-            pcbNhap.setMaPhieuNhap(headerNhap.maPhieu());
-            pcbNhap.setMaKho(phien.getMaKho());
-            pcbNhap.setMaNvNhap(actorMaNv);
-            pcbNhap.setMaPhienKiemKe(maPhien);
-            pcbNhap.setLyDoNhap(LyDoNhap.KIEM_KE_THUA.name());
-            pcbNhap.setNgayNhap(headerNhap.ngayLap());
-            pcbNhap.setGhiChu("Phiếu cân bằng kiểm kê tăng từ phiên " + maPhien);
-            pcbNhap.setTrangThai(headerNhap.trangThai());
 
             List<MucNhapKho> mucNhaps = new ArrayList<>();
             for (MucKiemKe item : thuaItems) {
@@ -263,19 +352,17 @@ public class KiemKeService {
         }
 
         if (!thieuItems.isEmpty()) {
-            PhieuKhoFactory.PhieuHeader headerXuat = phieuKhoFactory.createPhieuXuatHeader(
-                    phien.getMaKho(), LyDoXuat.KIEM_KE_THIEU, actorMaNv, maPhien
+            PhieuXuatKho pcbXuat = phieuKhoFactory.createPhieuXuat(
+                    phien.getMaKho(),
+                    null,
+                    null,
+                    null,
+                    LyDoXuat.KIEM_KE_THIEU,
+                    actorMaNv,
+                    maPhien,
+                    false,
+                    "Phiếu cân bằng kiểm kê giảm từ phiên " + maPhien
             );
-            PhieuXuatKho pcbXuat = new PhieuXuatKho();
-            pcbXuat.setMaPhieuXuat(headerXuat.maPhieu());
-            pcbXuat.setMaKho(phien.getMaKho());
-            pcbXuat.setMaNvXuat(actorMaNv);
-            pcbXuat.setMaPhienKiemKe(maPhien);
-            pcbXuat.setLyDoXuat(LyDoXuat.KIEM_KE_THIEU.name());
-            pcbXuat.setNgayXuat(headerXuat.ngayLap());
-            pcbXuat.setXacNhanHaiBen(false);
-            pcbXuat.setGhiChu("Phiếu cân bằng kiểm kê giảm từ phiên " + maPhien);
-            pcbXuat.setTrangThai(headerXuat.trangThai());
 
             List<MucXuatKho> mucXuats = new ArrayList<>();
             for (MucKiemKe item : thieuItems) {
@@ -318,6 +405,46 @@ public class KiemKeService {
         );
 
         return phienKiemKeDAM.getById(maPhien).orElseThrow();
+    }
+
+    public byte[] exportAuditReport(String maPhien, String format) {
+        PhienKiemKe phien = phienKiemKeDAM.getById(maPhien)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiên kiểm kê: " + maPhien));
+        List<String> headers = List.of("Mã phiên", "Kho", "Mã VT", "Tên vật tư", "ĐVT", "SL Sổ sách", "SL Thực tế", "Chênh lệch", "Phân loại", "Lý do giải trình");
+        List<List<Object>> rows = new ArrayList<>();
+        for (MucKiemKe item : phien.getItems()) {
+            rows.add(List.of(
+                    phien.getMaPhien(),
+                    phien.getMaKho(),
+                    item.getMaVt(),
+                    item.getTenVt() != null ? item.getTenVt() : "",
+                    item.getDonViTinh() != null ? item.getDonViTinh() : "",
+                    item.getSoLuongSoSach() != null ? item.getSoLuongSoSach() : 0,
+                    item.getSoLuongThucTe() != null ? item.getSoLuongThucTe() : 0,
+                    item.getChenhLech() != null ? item.getChenhLech() : 0,
+                    item.getLoaiChenhLech() != null ? item.getLoaiChenhLech() : "",
+                    item.getLyDoChenhLech() != null ? item.getLyDoChenhLech() : ""
+            ));
+        }
+        if ("xlsx".equalsIgnoreCase(format)) {
+            return XlsxExportHelper.buildWorkbook("KiemKe_" + maPhien, headers, rows);
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append('\uFEFF');
+        sb.append(String.join(",", headers)).append('\n');
+        for (List<Object> row : rows) {
+            sb.append(row.stream().map(v -> csvEscape(String.valueOf(v))).collect(Collectors.joining(","))).append('\n');
+        }
+        return sb.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private String csvEscape(String value) {
+        if (value == null) {
+            return "";
+        }
+        boolean needsQuotes = value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r");
+        String escaped = value.replace("\"", "\"\"");
+        return needsQuotes ? "\"" + escaped + "\"" : escaped;
     }
 
     private String resolveActorMaNv(String actorUsername) {

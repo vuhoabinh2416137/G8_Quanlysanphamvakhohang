@@ -97,11 +97,53 @@ class AuthAndAdminUc01Test {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
 
-        // ADMIN can access /api/v1/admin/roles (4 roles)
+        // ADMIN can access /api/v1/admin/roles (4 roles) & /api/v1/admin/permissions
         mockMvc.perform(get("/api/v1/admin/roles")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(4));
+
+        mockMvc.perform(get("/api/v1/admin/permissions")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(10)));
+
+        // BR02 strict RBAC: ADMIN cannot create allocation requests or view XNT reports
+        mockMvc.perform(post("/api/v1/allocations/requests")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "ngayMongMuonNhan", java.time.LocalDate.now().plusDays(1).toString(),
+                                "mucDichSuDung", "Admin test",
+                                "items", List.of(Map.of("maVt", "VT-GIAY-A4", "soLuongYeuCau", 1))
+                        ))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/reports/xnt")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
+
+        // BR02 / PERM_AUDIT_VIEW: non-Admin dashboard summary must NOT expose audit logs
+        mockMvc.perform(get("/api/v1/dashboard/summary")
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hoatDongGanDay.length()").value(0));
+
+        // ADMIN dashboard summary DOES show audit logs
+        mockMvc.perform(get("/api/v1/dashboard/summary")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hoatDongGanDay.length()").value(greaterThanOrEqualTo(1)));
+
+        // Role permissions update works
+        mockMvc.perform(put("/api/v1/admin/roles/ROLE_DEPT_STAFF/permissions")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "permissions", List.of("PERM_REQUEST_CREATE", "PERM_REQUEST_TRACK")
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.permissions.length()").value(2));
     }
 
     @Test
@@ -210,8 +252,14 @@ class AuthAndAdminUc01Test {
                 .andExpect(jsonPath("$.data.trangThai").value("HOAT_DONG"))
                 .andExpect(jsonPath("$.data.soLanSai").value(0));
 
-        // 6. Login & change password (BR40) -> batBuocDoiMk = false
+        // 6. Login & BR40 backend enforcement: cannot access business API before changing password
         String testerToken = loginAndGetToken("uc01.tester", "Init@2026");
+        mockMvc.perform(get("/api/v1/catalog/items")
+                        .header("Authorization", "Bearer " + testerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message", containsString("BR40")));
+
+        // Change password (BR40) -> batBuocDoiMk = false
         mockMvc.perform(post("/api/v1/auth/change-password")
                         .header("Authorization", "Bearer " + testerToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -221,8 +269,14 @@ class AuthAndAdminUc01Test {
                         ))))
                 .andExpect(status().isOk());
 
+        // Now business API succeeds
+        String newTesterToken = loginAndGetToken("uc01.tester", "NewPass@2026");
+        mockMvc.perform(get("/api/v1/catalog/items")
+                        .header("Authorization", "Bearer " + newTesterToken))
+                .andExpect(status().isOk());
+
         MvcResult meAfter = mockMvc.perform(get("/api/v1/auth/me")
-                        .header("Authorization", "Bearer " + loginAndGetToken("uc01.tester", "NewPass@2026")))
+                        .header("Authorization", "Bearer " + newTesterToken))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode meJson = objectMapper.readTree(meAfter.getResponse().getContentAsString());

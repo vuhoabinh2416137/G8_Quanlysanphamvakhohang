@@ -8,6 +8,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 /**
@@ -31,6 +33,7 @@ public class IdGenerator {
     );
 
     private final JdbcTemplate jdbcTemplate;
+    private final ConcurrentHashMap<String, AtomicInteger> highWaterMarks = new ConcurrentHashMap<>();
 
     public IdGenerator(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -46,18 +49,26 @@ public class IdGenerator {
         String dayPart = (date != null ? date : LocalDate.now()).format(DATE_FMT);
         String codePrefix = prefix + "-" + dayPart + "-";
 
-        int maxSeq = queryMaxSeq(tableName, pkColumn, codePrefix);
+        int dbMax = queryMaxSeq(tableName, pkColumn, codePrefix);
 
         // PCB có thể xuất hiện trên cả phieu_nhap_kho và phieu_xuat_kho
+        String counterKey;
         if ("PCB".equals(prefix)) {
+            counterKey = "PCB:" + dayPart;
             if ("phieu_nhap_kho".equals(tableName)) {
-                maxSeq = Math.max(maxSeq, queryMaxSeq("phieu_xuat_kho", "ma_phieu_xuat", codePrefix));
+                dbMax = Math.max(dbMax, queryMaxSeq("phieu_xuat_kho", "ma_phieu_xuat", codePrefix));
             } else if ("phieu_xuat_kho".equals(tableName)) {
-                maxSeq = Math.max(maxSeq, queryMaxSeq("phieu_nhap_kho", "ma_phieu_nhap", codePrefix));
+                dbMax = Math.max(dbMax, queryMaxSeq("phieu_nhap_kho", "ma_phieu_nhap", codePrefix));
             }
+        } else {
+            counterKey = tableName + ":" + pkColumn + ":" + codePrefix;
         }
 
-        return String.format("%s%03d", codePrefix, maxSeq + 1);
+        AtomicInteger counter = highWaterMarks.computeIfAbsent(counterKey, k -> new AtomicInteger(0));
+        int nextSeq = Math.max(dbMax, counter.get()) + 1;
+        counter.set(nextSeq);
+
+        return String.format("%s%03d", codePrefix, nextSeq);
     }
 
     private int queryMaxSeq(String tableName, String pkColumn, String codePrefix) {

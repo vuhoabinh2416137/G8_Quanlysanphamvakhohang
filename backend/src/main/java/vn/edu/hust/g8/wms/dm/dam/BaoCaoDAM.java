@@ -1,6 +1,5 @@
 package vn.edu.hust.g8.wms.dm.dam;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.edu.hust.g8.wms.pd.kiemkebaocao.BaoCaoXNT;
 import vn.edu.hust.g8.wms.pd.kiemkebaocao.dto.CanhBaoTonKhoDTO;
@@ -26,11 +25,8 @@ public class BaoCaoDAM extends AbstractDAM<BaoCaoXNT, String> {
             FROM v_bao_cao_xnt
             """;
 
-    private final JdbcTemplate jdbcTemplate;
-
-    public BaoCaoDAM(DataSource dataSource, JdbcTemplate jdbcTemplate) {
+    public BaoCaoDAM(DataSource dataSource) {
         super(dataSource);
-        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -74,7 +70,7 @@ public class BaoCaoDAM extends AbstractDAM<BaoCaoXNT, String> {
         }
         sql.append(" ORDER BY tk.thoi_diem DESC, tk.ma_the_kho DESC ");
 
-        return jdbcTemplate.query(sql.toString(), (rs, rowNum) -> {
+        return queryMappedList(sql.toString(), rs -> {
             TheKhoDTO dto = new TheKhoDTO();
             dto.setMaTheKho(rs.getLong("ma_the_kho"));
             dto.setMaKho(rs.getString("ma_kho"));
@@ -109,7 +105,7 @@ public class BaoCaoDAM extends AbstractDAM<BaoCaoXNT, String> {
         }
         sql.append(" ORDER BY so_luong_kha_dung ASC, ma_kho ASC, ma_vt ASC ");
 
-        return jdbcTemplate.query(sql.toString(), (rs, rowNum) -> {
+        return queryMappedList(sql.toString(), rs -> {
             CanhBaoTonKhoDTO dto = new CanhBaoTonKhoDTO();
             dto.setMaKho(rs.getString("ma_kho"));
             dto.setTenKho(rs.getString("ten_kho"));
@@ -168,7 +164,7 @@ public class BaoCaoDAM extends AbstractDAM<BaoCaoXNT, String> {
         }
         sql.append(" ORDER BY pb.ma_phong_ban ASC ");
 
-        return jdbcTemplate.query(sql.toString(), (rs, rowNum) -> {
+        return queryMappedList(sql.toString(), rs -> {
             ThongKeCapPhatPhongBanDTO dto = new ThongKeCapPhatPhongBanDTO();
             dto.setMaPhongBan(rs.getString("ma_phong_ban"));
             dto.setTenPhongBan(rs.getString("ten_phong_ban"));

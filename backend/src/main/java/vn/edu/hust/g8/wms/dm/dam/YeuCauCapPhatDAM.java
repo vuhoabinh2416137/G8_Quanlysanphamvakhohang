@@ -31,7 +31,7 @@ public class YeuCauCapPhatDAM extends AbstractDAM<YeuCauCapPhat, String> {
     public Optional<YeuCauCapPhat> getById(String id) {
         return queryOne(
                 "SELECT yc.ma_yeu_cau, yc.ma_phong_ban, pb.ten_phong_ban, yc.ma_nv_yeu_cau, nv.ho_ten AS ten_nv_yeu_cau, " +
-                        "yc.ngay_yeu_cau, yc.ngay_mong_muon_nhan, yc.muc_dich_su_dung, yc.ly_do_tu_choi, yc.trang_thai " +
+                        "yc.ma_kho_duyet, yc.ngay_yeu_cau, yc.ngay_mong_muon_nhan, yc.muc_dich_su_dung, yc.ly_do_tu_choi, yc.trang_thai " +
                         "FROM yeu_cau_cap_phat yc " +
                         "JOIN phong_ban pb ON pb.ma_phong_ban = yc.ma_phong_ban " +
                         "JOIN nhan_vien nv ON nv.ma_nv = yc.ma_nv_yeu_cau " +
@@ -43,7 +43,7 @@ public class YeuCauCapPhatDAM extends AbstractDAM<YeuCauCapPhat, String> {
     public List<YeuCauCapPhat> findByFilters(String trangThai, String maPhongBan) {
         StringBuilder sql = new StringBuilder(
                 "SELECT yc.ma_yeu_cau, yc.ma_phong_ban, pb.ten_phong_ban, yc.ma_nv_yeu_cau, nv.ho_ten AS ten_nv_yeu_cau, " +
-                        "yc.ngay_yeu_cau, yc.ngay_mong_muon_nhan, yc.muc_dich_su_dung, yc.ly_do_tu_choi, yc.trang_thai " +
+                        "yc.ma_kho_duyet, yc.ngay_yeu_cau, yc.ngay_mong_muon_nhan, yc.muc_dich_su_dung, yc.ly_do_tu_choi, yc.trang_thai " +
                         "FROM yeu_cau_cap_phat yc " +
                         "JOIN phong_ban pb ON pb.ma_phong_ban = yc.ma_phong_ban " +
                         "JOIN nhan_vien nv ON nv.ma_nv = yc.ma_nv_yeu_cau WHERE 1=1"
@@ -64,11 +64,12 @@ public class YeuCauCapPhatDAM extends AbstractDAM<YeuCauCapPhat, String> {
     @Override
     public boolean add(YeuCauCapPhat entity) {
         return executeUpdate(
-                "INSERT INTO yeu_cau_cap_phat (ma_yeu_cau, ma_phong_ban, ma_nv_yeu_cau, ngay_mong_muon_nhan, muc_dich_su_dung, ly_do_tu_choi, trang_thai) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO yeu_cau_cap_phat (ma_yeu_cau, ma_phong_ban, ma_nv_yeu_cau, ma_kho_duyet, ngay_mong_muon_nhan, muc_dich_su_dung, ly_do_tu_choi, trang_thai) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 entity.getMaYeuCau(),
                 entity.getMaPhongBan(),
                 entity.getMaNvYeuCau(),
+                entity.getMaKhoDuyet(),
                 Date.valueOf(entity.getNgayMongMuonNhan()),
                 entity.getMucDichSuDung(),
                 entity.getLyDoTuChoi(),
@@ -79,14 +80,34 @@ public class YeuCauCapPhatDAM extends AbstractDAM<YeuCauCapPhat, String> {
     @Override
     public boolean update(YeuCauCapPhat entity) {
         return executeUpdate(
-                "UPDATE yeu_cau_cap_phat SET ma_phong_ban = ?, ngay_mong_muon_nhan = ?, muc_dich_su_dung = ?, ly_do_tu_choi = ?, trang_thai = ? WHERE ma_yeu_cau = ?",
+                "UPDATE yeu_cau_cap_phat SET ma_phong_ban = ?, ma_kho_duyet = ?, ngay_mong_muon_nhan = ?, muc_dich_su_dung = ?, ly_do_tu_choi = ?, trang_thai = ? WHERE ma_yeu_cau = ?",
                 entity.getMaPhongBan(),
+                entity.getMaKhoDuyet(),
                 Date.valueOf(entity.getNgayMongMuonNhan()),
                 entity.getMucDichSuDung(),
                 entity.getLyDoTuChoi(),
                 entity.getTrangThai().name(),
                 entity.getMaYeuCau()
         ) > 0;
+    }
+
+    public boolean updateApproval(String maYeuCau, TrangThaiYeuCau trangThai, String maKhoDuyet) {
+        return executeUpdate(
+                "UPDATE yeu_cau_cap_phat SET trang_thai = ?, ma_kho_duyet = ?, ly_do_tu_choi = NULL WHERE ma_yeu_cau = ?",
+                trangThai.name(),
+                maKhoDuyet,
+                maYeuCau
+        ) > 0;
+    }
+
+    public int countSubmittedThisMonthByDept(String maPhongBan) {
+        return queryInt(
+                "SELECT COUNT(*) FROM yeu_cau_cap_phat " +
+                        "WHERE ma_phong_ban = ? AND trang_thai IN ('CHO_DUYET','DA_DUYET','DANG_CAP_PHAT','HOAN_THANH') " +
+                        "AND ngay_yeu_cau >= ?",
+                maPhongBan,
+                Timestamp.valueOf(java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay())
+        );
     }
 
     public boolean updateStatus(String maYeuCau, TrangThaiYeuCau trangThai, String lyDoTuChoi) {
@@ -125,6 +146,10 @@ public class YeuCauCapPhatDAM extends AbstractDAM<YeuCauCapPhat, String> {
         yc.setMaYeuCau(rs.getString("ma_yeu_cau"));
         yc.setMaPhongBan(rs.getString("ma_phong_ban"));
         yc.setMaNvYeuCau(rs.getString("ma_nv_yeu_cau"));
+        try {
+            yc.setMaKhoDuyet(rs.getString("ma_kho_duyet"));
+        } catch (SQLException ignored) {
+        }
         Timestamp ngayYc = rs.getTimestamp("ngay_yeu_cau");
         yc.setNgayYeuCau(ngayYc != null ? ngayYc.toLocalDateTime() : null);
         Date ngayNhan = rs.getDate("ngay_mong_muon_nhan");

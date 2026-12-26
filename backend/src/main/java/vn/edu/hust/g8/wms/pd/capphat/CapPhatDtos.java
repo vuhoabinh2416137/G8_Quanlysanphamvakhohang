@@ -20,6 +20,7 @@ public final class CapPhatDtos {
         private LocalDate ngayMongMuonNhan;
         @NotBlank(message = "Mục đích sử dụng không được để trống")
         private String mucDichSuDung;
+        private String giaiTrinhVuotHanMuc;
         private Boolean guiNgay;
         @NotEmpty(message = "Yêu cầu cấp phát phải có ít nhất 1 vật tư (INV-01)")
         @Valid
@@ -47,6 +48,14 @@ public final class CapPhatDtos {
 
         public void setMucDichSuDung(String mucDichSuDung) {
             this.mucDichSuDung = mucDichSuDung;
+        }
+
+        public String getGiaiTrinhVuotHanMuc() {
+            return giaiTrinhVuotHanMuc;
+        }
+
+        public void setGiaiTrinhVuotHanMuc(String giaiTrinhVuotHanMuc) {
+            this.giaiTrinhVuotHanMuc = giaiTrinhVuotHanMuc;
         }
 
         public Boolean getGuiNgay() {

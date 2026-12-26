@@ -152,6 +152,19 @@ class InventoryAuditAndReportUc07Test {
                         .header("Authorization", "Bearer " + mgrToken))
                 .andExpect(status().isUnprocessableEntity());
 
+        // 5b. BR28: Quản lý kho có thể nhập giải trình ngay tại CHO_DUYET_KQ
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1/inventory/audits/" + maPhien + "/explanations")
+                        .header("Authorization", "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "items", List.of(
+                                        Map.of("maVt", "VT-GIAY-A4", "lyDoChenhLech", "Giải trình tạm thời"),
+                                        Map.of("maVt", "VT-DELL-OPT", "lyDoChenhLech", "Giải trình tạm thời")
+                                )
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].lyDoChenhLech").value("Giải trình tạm thời"));
+
         // 6. Alt Flow A1: Yêu cầu kiểm đếm lại -> quay về DANG_KIEM_DEM
         mockMvc.perform(post("/api/v1/inventory/audits/" + maPhien + "/recount")
                         .header("Authorization", "Bearer " + mgrToken))
@@ -245,5 +258,46 @@ class InventoryAuditAndReportUc07Test {
                         .header("Authorization", "Bearer " + mgrToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray());
+
+        // 11. Kiểm tra export XLSX (header ZIP PK 0x50 0x4B) cho XNT, Phòng ban và Kiểm kê
+        MvcResult xntXlsx = mockMvc.perform(get("/api/v1/reports/xnt/export?format=xlsx")
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString(".xlsx")))
+                .andReturn();
+        byte[] xntBytes = xntXlsx.getResponse().getContentAsByteArray();
+        assertThat(xntBytes.length).isGreaterThan(100);
+        assertThat(xntBytes[0]).isEqualTo((byte) 0x50);
+        assertThat(xntBytes[1]).isEqualTo((byte) 0x4B);
+
+        MvcResult deptXlsx = mockMvc.perform(get("/api/v1/reports/allocations-by-dept/export?format=xlsx")
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(deptXlsx.getResponse().getContentAsByteArray()[0]).isEqualTo((byte) 0x50);
+
+        // 12. Alt Flow A2: Mở phiên kiểm kê rồi hủy (DA_HUY) -> mở khóa kho
+        MvcResult cancelAuditRes = mockMvc.perform(post("/api/v1/inventory/audits")
+                        .header("Authorization", "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "maKho", "KHO-CN-01",
+                                "phamVi", "Phiên kiểm kê thử nghiệm để hủy"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String maPhienCancel = objectMapper.readTree(cancelAuditRes.getResponse().getContentAsString())
+                .path("data").path("maPhien").asText();
+
+        mockMvc.perform(post("/api/v1/inventory/audits/" + maPhienCancel + "/cancel")
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.trangThai").value("DA_HUY"));
+
+        Boolean unlockedAfterCancel = jdbcTemplate.queryForObject(
+                "SELECT BOOL_OR(dang_khoa_kiem_ke) FROM ton_kho WHERE ma_kho = 'KHO-CN-01'",
+                Boolean.class
+        );
+        assertThat(unlockedAfterCancel).isFalse();
     }
 }

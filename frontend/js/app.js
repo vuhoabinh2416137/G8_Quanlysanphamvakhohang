@@ -17,12 +17,12 @@
     { id: 'dashboard', section: 'Tổng quan', label: 'Tổng quan hệ thống', icon: 'dashboard', roles: null },
     { id: 'admin', section: 'Phân hệ 1 · Quản trị', label: 'Quản trị & RBAC (UC01)', icon: 'admin', roles: ['ROLE_ADMIN'] },
     { id: 'catalog', section: 'Phân hệ 2 · Danh mục', label: 'Danh mục & Tồn kho (UC02)', icon: 'catalog', roles: null },
-    { id: 'requests', section: 'Phân hệ 3 · Cấp phát', label: 'Yêu cầu cấp phát (UC03)', icon: 'request', roles: ['ROLE_DEPT_STAFF', 'ROLE_ADMIN', 'ROLE_WAREHOUSE_MGR'] },
+    { id: 'requests', section: 'Phân hệ 3 · Cấp phát', label: 'Yêu cầu cấp phát (UC03)', icon: 'request', roles: ['ROLE_DEPT_STAFF', 'ROLE_WAREHOUSE_MGR'] },
     { id: 'approvals', section: 'Phân hệ 3 · Cấp phát', label: 'Phê duyệt yêu cầu (UC04)', icon: 'approval', roles: ['ROLE_WAREHOUSE_MGR'], badgeKey: 'pending' },
     { id: 'imports', section: 'Phân hệ 4 · Kho vận', label: 'Nhập kho & Điều chuyển (UC05)', icon: 'import', roles: ['ROLE_WAREHOUSE_STAFF', 'ROLE_WAREHOUSE_MGR'] },
     { id: 'exports', section: 'Phân hệ 4 · Kho vận', label: 'Xuất kho & BBBG (UC06)', icon: 'export', roles: ['ROLE_WAREHOUSE_STAFF', 'ROLE_WAREHOUSE_MGR', 'ROLE_DEPT_STAFF'] },
     { id: 'audits', section: 'Phân hệ 5 · Kiểm kê & BC', label: 'Kiểm kê kho (UC07)', icon: 'audit', roles: ['ROLE_WAREHOUSE_MGR', 'ROLE_WAREHOUSE_STAFF'] },
-    { id: 'reports', section: 'Phân hệ 5 · Kiểm kê & BC', label: 'Báo cáo XNT & Thẻ kho', icon: 'report', roles: ['ROLE_WAREHOUSE_MGR', 'ROLE_ADMIN', 'ROLE_WAREHOUSE_STAFF'] },
+    { id: 'reports', section: 'Phân hệ 5 · Kiểm kê & BC', label: 'Báo cáo XNT & Thẻ kho', icon: 'report', roles: ['ROLE_WAREHOUSE_MGR', 'ROLE_WAREHOUSE_STAFF'] },
     { id: 'pda', section: 'Thiết bị di động', label: 'Chế độ PDA Barcode', icon: 'pda', roles: null }
   ];
 

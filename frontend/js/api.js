@@ -104,7 +104,7 @@
     return payload;
   }
 
-  async function downloadCsv(path, params, fallbackName) {
+  async function downloadFile(path, params, fallbackName) {
     const url = `${BASE_URL}${path}${buildQuery(params)}`;
     const headers = {};
     const token = getToken();
@@ -130,7 +130,7 @@
     }
 
     const blob = await res.blob();
-    let filename = fallbackName || 'bao-cao-xnt.csv';
+    let filename = fallbackName || 'bao-cao.csv';
     const disp = res.headers.get('Content-Disposition');
     if (disp) {
       const match = /filename\*?=(?:UTF-8'')?"?([^";\n]+)"?/i.exec(disp);
@@ -148,6 +148,10 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
     return filename;
+  }
+
+  function downloadCsv(path, params, fallbackName) {
+    return downloadFile(path, params, fallbackName || 'bao-cao-xnt.csv');
   }
 
   const WmsApi = {
@@ -180,9 +184,12 @@
     updateUserStatus: (u, body) => request('PATCH', `/admin/users/${encodeURIComponent(u)}/status`, { body }),
     resetUserPassword: (u, body) => request('POST', `/admin/users/${encodeURIComponent(u)}/reset-password`, { body }),
     getRoles: () => request('GET', '/admin/roles'),
+    getPermissions: () => request('GET', '/admin/permissions'),
+    updateRolePermissions: (maVaiTro, body) => request('PUT', `/admin/roles/${encodeURIComponent(maVaiTro)}/permissions`, { body }),
     getAuditLogs: (params) => request('GET', '/admin/audit-logs', { params }),
 
     // UC02 Catalog, Warehouses, 4-level Locations & Stocks
+    getLookupDepartments: () => request('GET', '/catalog/departments'),
     getCategories: () => request('GET', '/catalog/categories'),
     createCategory: (body) => request('POST', '/catalog/categories', { body }),
     updateCategory: (body) => request('PUT', '/catalog/categories', { body }),
@@ -195,7 +202,12 @@
     updateItemStatus: (ma, body) => request('PATCH', `/catalog/items/${encodeURIComponent(ma)}/status`, { body }),
 
     getWarehouses: () => request('GET', '/catalog/warehouses'),
+    createWarehouse: (body) => request('POST', '/catalog/warehouses', { body }),
+    updateWarehouse: (maKho, body) => request('PUT', `/catalog/warehouses/${encodeURIComponent(maKho)}`, { body }),
+    deleteWarehouse: (maKho) => request('DELETE', `/catalog/warehouses/${encodeURIComponent(maKho)}`),
     createLocation: (maKho, body) => request('POST', `/catalog/warehouses/${encodeURIComponent(maKho)}/locations`, { body }),
+    updateLocation: (maKho, maViTri, body) => request('PUT', `/catalog/warehouses/${encodeURIComponent(maKho)}/locations/${encodeURIComponent(maViTri)}`, { body }),
+    deleteLocation: (maKho, maViTri) => request('DELETE', `/catalog/warehouses/${encodeURIComponent(maKho)}/locations/${encodeURIComponent(maViTri)}`),
     getStocks: (params) => request('GET', '/catalog/stocks', { params }),
     updateStockThresholds: (body) => request('PUT', '/catalog/stocks/thresholds', { body }),
 
@@ -203,6 +215,7 @@
     getRequests: (params) => request('GET', '/allocations/requests', { params }),
     getRequest: (ma) => request('GET', `/allocations/requests/${encodeURIComponent(ma)}`),
     createRequest: (body) => request('POST', '/allocations/requests', { body }),
+    updateRequest: (ma, body) => request('PUT', `/allocations/requests/${encodeURIComponent(ma)}`, { body }),
     submitRequest: (ma) => request('POST', `/allocations/requests/${encodeURIComponent(ma)}/submit`),
     cancelRequest: (ma) => request('POST', `/allocations/requests/${encodeURIComponent(ma)}/cancel`),
     getPendingApprovals: () => request('GET', '/allocations/approvals/pending'),
@@ -218,6 +231,7 @@
     getExport: (ma) => request('GET', `/warehouse/exports/${encodeURIComponent(ma)}`),
     createExport: (body) => request('POST', '/warehouse/exports', { body }),
     handoverExport: (ma) => request('POST', `/warehouse/exports/${encodeURIComponent(ma)}/handover`),
+    cancelExport: (ma) => request('POST', `/warehouse/exports/${encodeURIComponent(ma)}/cancel`),
 
     // UC07 Audits & Reports
     getAudits: () => request('GET', '/inventory/audits'),
@@ -225,15 +239,21 @@
       params: blind ? { blind: 'true' } : undefined
     }),
     createAudit: (body) => request('POST', '/inventory/audits', { body }),
+    startAudit: (ma) => request('POST', `/inventory/audits/${encodeURIComponent(ma)}/start`),
     updateAuditCounts: (ma, body) => request('PUT', `/inventory/audits/${encodeURIComponent(ma)}/counts`, { body }),
+    updateAuditExplanations: (ma, body) => request('PATCH', `/inventory/audits/${encodeURIComponent(ma)}/explanations`, { body }),
     recountAudit: (ma) => request('POST', `/inventory/audits/${encodeURIComponent(ma)}/recount`),
+    cancelAudit: (ma) => request('POST', `/inventory/audits/${encodeURIComponent(ma)}/cancel`),
     approveAudit: (ma) => request('PUT', `/inventory/audits/${encodeURIComponent(ma)}/approve`),
+    exportAuditReport: (ma, format = 'xlsx') => downloadFile(`/inventory/audits/${encodeURIComponent(ma)}/export`, { format }, `kiem-ke-${ma}.${format}`),
 
     getXntReport: (params) => request('GET', '/reports/xnt', { params }),
     exportXntCsv: (params) => downloadCsv('/reports/xnt/export', Object.assign({ format: 'csv' }, params || {}), 'bao-cao-xnt.csv'),
+    exportXntXlsx: (params) => downloadFile('/reports/xnt/export', Object.assign({ format: 'xlsx' }, params || {}), 'bao-cao-xnt.xlsx'),
     getStockCards: (params) => request('GET', '/reports/stock-cards', { params }),
     getLowStock: () => request('GET', '/reports/low-stock'),
-    getAllocationsByDept: () => request('GET', '/reports/allocations-by-dept')
+    getAllocationsByDept: () => request('GET', '/reports/allocations-by-dept'),
+    exportAllocationsByDept: (format = 'xlsx', maPhongBan = '') => downloadFile('/reports/allocations-by-dept/export', { format, maPhongBan }, `cap-phat-phong-ban.${format}`)
   };
 
   global.WmsApi = WmsApi;

@@ -290,6 +290,70 @@
     `;
   }
 
+  function renderBarcodeSvg(code) {
+    const str = String(code || 'G8-WMS');
+    let x = 8;
+    let bars = '';
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      for (let b = 0; b < 5; b++) {
+        const w = ((c >> b) & 1) ? 3 : 1.5;
+        if (b % 2 === 0 || ((c + b) % 3 === 0)) {
+          bars += `<rect x="${x}" y="8" width="${w}" height="46" fill="#202124"/>`;
+        }
+        x += w + 1.5;
+      }
+      x += 1;
+    }
+    const totalW = Math.max(180, Math.ceil(x + 8));
+    return `
+      <svg viewBox="0 0 ${totalW} 74" width="${totalW}" height="74" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="${totalW}" height="74" fill="#ffffff" stroke="#dadce0"/>
+        ${bars}
+        <text x="${totalW / 2}" y="66" font-family="Consolas, monospace" font-size="11" text-anchor="middle" fill="#202124">${escapeHtml(str)}</text>
+      </svg>
+    `;
+  }
+
+  function printDocument(title, htmlContent) {
+    const win = window.open('', '_blank', 'width=960,height=720');
+    if (!win) {
+      toast('warning', 'Trình duyệt chặn popup', 'Vui lòng cho phép popup để in / xuất PDF chứng từ');
+      return;
+    }
+    win.document.open();
+    win.document.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { font-family: Arial, "Segoe UI", sans-serif; color: #202124; margin: 24px; font-size: 13px; }
+    h1 { font-size: 18px; color: #1E2761; margin: 0 0 6px; }
+    .meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 24px; margin: 12px 0 16px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; }
+    th { background: #f1f3f4; }
+    .text-right { text-align: right; }
+    .mono { font-family: Consolas, monospace; }
+    .sign-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-top: 32px; text-align: center; }
+    @media print { button.no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1E2761;padding-bottom:8px;margin-bottom:12px;">
+    <div>
+      <h1>${escapeHtml(title)}</h1>
+      <div style="font-size:12px;color:#5f6368;">G8 Internal WMS — Hệ thống Quản lý Vật tư &amp; Kho hàng Nội bộ</div>
+    </div>
+    <button class="no-print" onclick="window.print()" style="padding:6px 12px;cursor:pointer;">In / Lưu PDF</button>
+  </div>
+  ${htmlContent}
+</body>
+</html>`);
+    win.document.close();
+  }
+
   global.WmsUi = {
     escapeHtml,
     escapeAttr,
@@ -305,6 +369,8 @@
     closeModal,
     confirmDialog,
     extractList,
-    renderGroupedBarChart
+    renderGroupedBarChart,
+    renderBarcodeSvg,
+    printDocument
   };
 })(window);

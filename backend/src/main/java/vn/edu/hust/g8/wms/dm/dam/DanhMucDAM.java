@@ -72,6 +72,30 @@ public class DanhMucDAM extends AbstractDAM<DanhMuc, String> {
         return countQuery("SELECT COUNT(*) FROM vat_tu WHERE ma_danh_muc = ?", maDanhMuc) > 0;
     }
 
+    /**
+     * BR10: Kiểm tra tên danh mục duy nhất trong cùng cấp (cùng danh mục cha).
+     */
+    public boolean existsByNameAndParent(String tenDanhMuc, String maDanhMucCha, String excludeMaDanhMuc) {
+        if (tenDanhMuc == null || tenDanhMuc.isBlank()) {
+            return false;
+        }
+        String normalizedName = tenDanhMuc.trim().toLowerCase();
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM danh_muc WHERE LOWER(TRIM(ten_danh_muc)) = ?");
+        java.util.List<Object> params = new java.util.ArrayList<>();
+        params.add(normalizedName);
+        if (maDanhMucCha == null || maDanhMucCha.isBlank()) {
+            sql.append(" AND ma_danh_muc_cha IS NULL");
+        } else {
+            sql.append(" AND ma_danh_muc_cha = ?");
+            params.add(maDanhMucCha.trim());
+        }
+        if (excludeMaDanhMuc != null && !excludeMaDanhMuc.isBlank()) {
+            sql.append(" AND ma_danh_muc <> ?");
+            params.add(excludeMaDanhMuc.trim());
+        }
+        return queryInt(sql.toString(), params.toArray()) > 0;
+    }
+
     private int countQuery(String sql, String id) {
         Connection conn = getConnection();
         PreparedStatement stmt = null;

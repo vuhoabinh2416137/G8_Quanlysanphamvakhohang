@@ -9,6 +9,7 @@ public class TaoPhienKiemKeRequest {
 
     private String thanhVienBanKk;
     private String phamVi;
+    private Boolean batDauNgay;
 
     public String getMaKho() {
         return maKho;
@@ -32,5 +33,13 @@ public class TaoPhienKiemKeRequest {
 
     public void setPhamVi(String phamVi) {
         this.phamVi = phamVi;
+    }
+
+    public Boolean getBatDauNgay() {
+        return batDauNgay;
+    }
+
+    public void setBatDauNgay(Boolean batDauNgay) {
+        this.batDauNgay = batDauNgay;
     }
 }

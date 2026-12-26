@@ -77,6 +77,10 @@ public class ChiTietYeuCauDAM extends AbstractDAM<ChiTietYeuCau, Long> {
         return executeUpdate("DELETE FROM chi_tiet_yeu_cau WHERE id = ?", entity.getId()) > 0;
     }
 
+    public int deleteByMaYeuCau(String maYeuCau) {
+        return executeUpdate("DELETE FROM chi_tiet_yeu_cau WHERE ma_yeu_cau = ?", maYeuCau);
+    }
+
     @Override
     protected ChiTietYeuCau createEntity(ResultSet rs) throws SQLException {
         ChiTietYeuCau ct = new ChiTietYeuCau();

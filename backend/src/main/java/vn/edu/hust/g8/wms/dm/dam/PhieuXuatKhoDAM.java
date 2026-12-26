@@ -1,6 +1,5 @@
 package vn.edu.hust.g8.wms.dm.dam;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.edu.hust.g8.wms.pd.vanhanhkho.MucXuatKho;
 import vn.edu.hust.g8.wms.pd.vanhanhkho.PhieuXuatKho;
@@ -11,13 +10,15 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
 public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
 
-    public record YeuCauInfo(String maYeuCau, String maPhongBan, String trangThai) {
+    public record YeuCauInfo(String maYeuCau, String maPhongBan, String trangThai, String maKhoDuyet) {
     }
 
     private static final String BASE_SELECT = """
@@ -35,11 +36,8 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
             LEFT JOIN nhan_vien nv ON nv.ma_nv = p.ma_nv_xuat
             """;
 
-    private final JdbcTemplate jdbcTemplate;
-
-    public PhieuXuatKhoDAM(DataSource dataSource, JdbcTemplate jdbcTemplate) {
+    public PhieuXuatKhoDAM(DataSource dataSource) {
         super(dataSource);
-        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -48,6 +46,10 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
     }
 
     public List<PhieuXuatKho> findFiltered(String maKho, String lyDoXuat, String maYeuCau) {
+        return findFiltered(maKho, lyDoXuat, maYeuCau, null);
+    }
+
+    public List<PhieuXuatKho> findFiltered(String maKho, String lyDoXuat, String maYeuCau, String maPhongBanNhan) {
         StringBuilder sql = new StringBuilder(BASE_SELECT).append(" WHERE 1=1 ");
         List<Object> params = new ArrayList<>();
         if (maKho != null && !maKho.isBlank()) {
@@ -61,6 +63,10 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
         if (maYeuCau != null && !maYeuCau.isBlank()) {
             sql.append(" AND p.ma_yeu_cau = ? ");
             params.add(maYeuCau.trim());
+        }
+        if (maPhongBanNhan != null && !maPhongBanNhan.isBlank()) {
+            sql.append(" AND p.ma_phong_ban_nhan = ? ");
+            params.add(maPhongBanNhan.trim());
         }
         sql.append(" ORDER BY p.ngay_xuat DESC, p.ma_phieu_xuat DESC ");
         return queryList(sql.toString(), params.toArray());
@@ -82,7 +88,7 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
                 WHERE m.ma_phieu_xuat = ?
                 ORDER BY m.id ASC
                 """;
-        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+        return queryMappedList(sql, rs -> {
             MucXuatKho item = new MucXuatKho();
             item.setId(rs.getLong("id"));
             item.setMaPhieuXuat(rs.getString("ma_phieu_xuat"));
@@ -136,7 +142,7 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
                     VALUES (?, ?, ?, ?, ?, ?)
                     """;
             for (MucXuatKho item : entity.getItems()) {
-                jdbcTemplate.update(
+                executeUpdate(
                         insertItem,
                         entity.getMaPhieuXuat(),
                         item.getMaVt(),
@@ -158,46 +164,66 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
 
     @Override
     public boolean delete(PhieuXuatKho entity) {
-        String sql = "UPDATE phieu_xuat_kho SET trang_thai = 'DA_HUY' WHERE ma_phieu_xuat = ?";
-        return executeUpdate(sql, entity.getMaPhieuXuat()) > 0;
+        return cancelExport(entity.getMaPhieuXuat()) > 0;
     }
 
     public int confirmHandover(String maPhieuXuat, LocalDateTime thoiGianKyNhan) {
         String sql = """
                 UPDATE phieu_xuat_kho
-                SET xac_nhan_hai_ben = TRUE, thoi_gian_ky_nhan = ?
+                SET trang_thai = 'DA_XAC_NHAN', xac_nhan_hai_ben = TRUE, thoi_gian_ky_nhan = ?
                 WHERE ma_phieu_xuat = ?
                 """;
         return executeUpdate(sql, Timestamp.valueOf(thoiGianKyNhan), maPhieuXuat);
     }
 
+    public int cancelExport(String maPhieuXuat) {
+        return executeUpdate("UPDATE phieu_xuat_kho SET trang_thai = 'DA_HUY' WHERE ma_phieu_xuat = ?", maPhieuXuat);
+    }
+
+    public boolean hasActiveExportForYeuCau(String maYeuCau) {
+        return queryInt(
+                "SELECT COUNT(*) FROM phieu_xuat_kho WHERE ma_yeu_cau = ? AND trang_thai IN ('MOI_TAO', 'DA_XAC_NHAN')",
+                maYeuCau
+        ) > 0;
+    }
+
     public Optional<YeuCauInfo> findYeuCauInfo(String maYeuCau) {
-        String sql = "SELECT ma_yeu_cau, ma_phong_ban, trang_thai FROM yeu_cau_cap_phat WHERE ma_yeu_cau = ?";
-        List<YeuCauInfo> list = jdbcTemplate.query(
-                sql,
-                (rs, rowNum) -> new YeuCauInfo(
+        return queryMappedOne(
+                "SELECT ma_yeu_cau, ma_phong_ban, trang_thai, ma_kho_duyet FROM yeu_cau_cap_phat WHERE ma_yeu_cau = ?",
+                rs -> new YeuCauInfo(
                         rs.getString("ma_yeu_cau"),
                         rs.getString("ma_phong_ban"),
-                        rs.getString("trang_thai")
+                        rs.getString("trang_thai"),
+                        rs.getString("ma_kho_duyet")
                 ),
                 maYeuCau
         );
-        return list.stream().findFirst();
     }
 
     public Optional<Integer> findChiTietYeuCauDuyet(String maYeuCau, String maVt) {
-        String sql = "SELECT so_luong_duyet FROM chi_tiet_yeu_cau WHERE ma_yeu_cau = ? AND ma_vt = ?";
-        List<Integer> list = jdbcTemplate.query(
-                sql,
-                (rs, rowNum) -> rs.getInt("so_luong_duyet"),
+        return queryMappedOne(
+                "SELECT so_luong_duyet FROM chi_tiet_yeu_cau WHERE ma_yeu_cau = ? AND ma_vt = ?",
+                rs -> rs.getInt("so_luong_duyet"),
                 maYeuCau,
                 maVt
         );
-        return list.stream().findFirst();
+    }
+
+    public Map<String, Integer> findAllChiTietYeuCauDuyet(String maYeuCau) {
+        List<Map.Entry<String, Integer>> rows = queryMappedList(
+                "SELECT ma_vt, so_luong_duyet FROM chi_tiet_yeu_cau WHERE ma_yeu_cau = ? ORDER BY id ASC",
+                rs -> Map.entry(rs.getString("ma_vt"), rs.getInt("so_luong_duyet")),
+                maYeuCau
+        );
+        Map<String, Integer> map = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> entry : rows) {
+            map.put(entry.getKey(), entry.getValue());
+        }
+        return map;
     }
 
     public int updateYeuCauTrangThai(String maYeuCau, String trangThai) {
-        return jdbcTemplate.update(
+        return executeUpdate(
                 "UPDATE yeu_cau_cap_phat SET trang_thai = ? WHERE ma_yeu_cau = ?",
                 trangThai,
                 maYeuCau
@@ -205,32 +231,31 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
     }
 
     public boolean existsKho(String maKho) {
-        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM kho WHERE ma_kho = ?", Integer.class, maKho);
-        return count != null && count > 0;
+        return queryInt("SELECT COUNT(*) FROM kho WHERE ma_kho = ?", maKho) > 0;
     }
 
-    public boolean existsVatTu(String maVt) {
-        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM vat_tu WHERE ma_vt = ?", Integer.class, maVt);
-        return count != null && count > 0;
+    public Optional<String> findVatTuTrangThai(String maVt) {
+        return queryMappedOne(
+                "SELECT trang_thai FROM vat_tu WHERE ma_vt = ?",
+                rs -> rs.getString("trang_thai"),
+                maVt
+        );
     }
 
     public boolean existsViTriInKho(String maViTri, String maKho) {
-        Integer count = jdbcTemplate.queryForObject(
+        return queryInt(
                 "SELECT COUNT(*) FROM vi_tri_kho WHERE ma_vi_tri = ? AND ma_kho = ?",
-                Integer.class,
                 maViTri,
                 maKho
-        );
-        return count != null && count > 0;
+        ) > 0;
     }
 
     public Optional<String> findMaNvByUsername(String tenDangNhap) {
-        List<String> list = jdbcTemplate.query(
+        return queryMappedOne(
                 "SELECT ma_nv FROM tai_khoan WHERE ten_dang_nhap = ?",
-                (rs, rowNum) -> rs.getString("ma_nv"),
+                rs -> rs.getString("ma_nv"),
                 tenDangNhap
         );
-        return list.stream().findFirst();
     }
 
     @Override

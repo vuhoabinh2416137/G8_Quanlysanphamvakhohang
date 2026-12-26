@@ -16,7 +16,7 @@
 
   // ==================== UC05: IMPORTS & TRANSFERS ====================
   async function renderImports(container, ctx) {
-    const canCreate = hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_STAFF', 'ROLE_WAREHOUSE_MGR']);
+    const canCreate = hasRole(ctx.user, 'ROLE_WAREHOUSE_STAFF');
     const [imports, warehouses, items] = await Promise.all([
       Api.getImports().then(Ui.extractList),
       Api.getWarehouses().then(Ui.extractList),
@@ -112,8 +112,27 @@
                 </table>
               </div>
             `,
-            footerHtml: '<button type="button" class="btn btn-outline" id="pnk-d-close">Đóng</button>',
-            onMount: () => document.getElementById('pnk-d-close').addEventListener('click', () => Ui.closeModal())
+            footerHtml: '<button type="button" class="btn btn-outline" id="pnk-d-print">In / Lưu PDF</button><button type="button" class="btn btn-outline" id="pnk-d-close">Đóng</button>',
+            onMount: () => {
+              document.getElementById('pnk-d-close').addEventListener('click', () => Ui.closeModal());
+              document.getElementById('pnk-d-print').addEventListener('click', () => {
+                const code = p.maPhieuNhap || p.maPhieu;
+                Ui.printDocument(
+                  `Phiếu Nhập Kho — ${code}`,
+                  `<div class="meta">
+                    <div><strong>Mã phiếu:</strong> <span class="mono">${E(code)}</span></div>
+                    <div><strong>Ngày nhập:</strong> ${Ui.formatDateTime(p.ngayNhap || p.ngayLap)}</div>
+                    <div><strong>Kho nhận:</strong> ${E(p.tenKho || p.maKho)}</div>
+                    <div><strong>Lý do nhập:</strong> ${E(p.lyDoNhap)}</div>
+                    <div><strong>Kho nguồn:</strong> ${E(p.tenKhoNguon || p.maKhoNguon || '—')}</div>
+                    <div><strong>Người lập:</strong> ${E(p.tenNvNhap || p.maNvNhap || '—')}</div>
+                  </div>
+                  <table><thead><tr><th>Mã VT</th><th>Tên vật tư</th><th>Vị trí</th><th class="text-right">SL Giao</th><th class="text-right">Thực nhận</th></tr></thead>
+                  <tbody>${lines.map((l) => `<tr><td class="mono">${E(l.maVt)}</td><td>${E(l.tenVt || l.maVt)}</td><td class="mono">${E(l.maViTri || '—')}</td><td class="text-right">${Ui.formatNumber(l.soLuongGiao)}</td><td class="text-right">${Ui.formatNumber(l.soLuongThucNhan)}</td></tr>`).join('')}</tbody></table>
+                  <div class="sign-row"><div><strong>Người giao hàng</strong><br><br><br>Ký tên</div><div><strong>Thủ kho nhận</strong><br><br><br>${E(p.tenNvNhap || '')}</div></div>`
+                );
+              });
+            }
           });
         } catch (err) {
           Ui.toast('danger', 'Lỗi tải phiếu nhập', err.message);
@@ -216,6 +235,10 @@
           document.getElementById('pnk-save').addEventListener('click', async () => {
             const form = document.getElementById('pnk-form');
             if (!form.reportValidity()) return;
+            if (reasonSel.value === 'CHUYEN_KHO_DEN' && !document.getElementById('pnk-src-kho').value) {
+              Ui.toast('warning', 'Thiếu kho nguồn (BR14)', 'Nhập điều chuyển bắt buộc chọn kho nguồn');
+              return;
+            }
             const itemRows = Array.from(linesEl.querySelectorAll('.pnk-line-row')).map((r) => ({
               maVt: r.querySelector('.pnk-vt').value,
               maViTri: r.querySelector('.pnk-loc').value || null,
@@ -246,13 +269,13 @@
 
   // ==================== UC06: EXPORTS & BBBG HANDOVER ====================
   async function renderExports(container, ctx) {
-    const canCreate = hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_STAFF', 'ROLE_WAREHOUSE_MGR']);
-    const canHandover = hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_STAFF', 'ROLE_DEPT_STAFF', 'ROLE_WAREHOUSE_MGR']);
+    const canCreate = hasRole(ctx.user, 'ROLE_WAREHOUSE_STAFF');
+    const canHandover = hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_STAFF', 'ROLE_DEPT_STAFF']);
 
     const [exportsList, warehouses, depts, items] = await Promise.all([
       Api.getExports().then(Ui.extractList),
       Api.getWarehouses().then(Ui.extractList),
-      Api.getDepartments().then(Ui.extractList).catch(() => []),
+      Api.getLookupDepartments().then(Ui.extractList).catch(() => []),
       Api.getItems({ trangThai: 'DANG_SU_DUNG' }).then(Ui.extractList).catch(() => [])
     ]);
 
@@ -289,7 +312,7 @@
               ${exportsList.length === 0 ? '<tr><td colspan="8" class="empty-mini">Chưa có phiếu xuất kho</td></tr>' : exportsList.map((p) => {
                 const code = p.maPhieuXuat || p.maPhieu;
                 const dest = p.maYeuCau ? `${p.maYeuCau} (${p.maPhongBanNhan || ''})` : (p.maKhoNhan || p.maPhongBanNhan || '—');
-                const needHandover = p.lyDoXuat === 'CAP_PHAT_NOI_BO' && !p.xacNhanHaiBen;
+                const needHandover = p.lyDoXuat === 'CAP_PHAT_NOI_BO' && p.trangThai === 'MOI_TAO' && !p.xacNhanHaiBen;
                 return `
                   <tr>
                     <td class="mono fw-600">${E(code)}</td>
@@ -297,11 +320,12 @@
                     <td>${Ui.renderBadge(p.lyDoXuat)}</td>
                     <td class="mono text-sm">${E(dest)}</td>
                     <td class="mono">${E(p.maBbbg || '—')}</td>
-                    <td>${p.xacNhanHaiBen ? '<span class="badge badge-success">Đã ký nhận</span>' : (p.lyDoXuat === 'CAP_PHAT_NOI_BO' ? '<span class="badge badge-warning">Chờ ký BBBG</span>' : '—')}</td>
+                    <td>${p.trangThai === 'DA_HUY' ? '<span class="badge badge-danger">Đã hủy</span>' : (p.xacNhanHaiBen ? '<span class="badge badge-success">Đã ký nhận</span>' : (p.lyDoXuat === 'CAP_PHAT_NOI_BO' ? '<span class="badge badge-warning">Chờ ký BBBG</span>' : '—'))}</td>
                     <td class="text-sm">${Ui.formatDateTime(p.ngayXuat || p.ngayLap)}</td>
                     <td class="text-right">
                       <button type="button" class="btn btn-outline btn-sm btn-view-pxk" data-id="${A(code)}">Xem</button>
                       ${needHandover && canHandover ? `<button type="button" class="btn btn-success btn-sm btn-handover-pxk" data-id="${A(code)}">Ký nhận BBBG</button>` : ''}
+                      ${needHandover && canCreate ? `<button type="button" class="btn btn-outline btn-sm text-danger btn-cancel-pxk" data-id="${A(code)}">Hủy giao</button>` : ''}
                     </td>
                   </tr>
                 `;
@@ -350,8 +374,27 @@
                 </table>
               </div>
             `,
-            footerHtml: '<button type="button" class="btn btn-outline" id="pxk-d-close">Đóng</button>',
-            onMount: () => document.getElementById('pxk-d-close').addEventListener('click', () => Ui.closeModal())
+            footerHtml: '<button type="button" class="btn btn-outline" id="pxk-d-print">In PXK &amp; BBBG</button><button type="button" class="btn btn-outline" id="pxk-d-close">Đóng</button>',
+            onMount: () => {
+              document.getElementById('pxk-d-close').addEventListener('click', () => Ui.closeModal());
+              document.getElementById('pxk-d-print').addEventListener('click', () => {
+                const code = p.maPhieuXuat || p.maPhieu;
+                Ui.printDocument(
+                  `Phiếu Xuất Kho & BBBG — ${code}`,
+                  `<div class="meta">
+                    <div><strong>Mã PXK:</strong> <span class="mono">${E(code)}</span></div>
+                    <div><strong>Mã BBBG:</strong> <span class="mono">${E(p.maBbbg || '—')}</span></div>
+                    <div><strong>Kho xuất:</strong> ${E(p.tenKho || p.maKho)}</div>
+                    <div><strong>Lý do xuất:</strong> ${E(p.lyDoXuat)}</div>
+                    <div><strong>Đơn vị nhận:</strong> ${E(p.tenPhongBanNhan || p.maPhongBanNhan || p.tenKhoNhan || p.maKhoNhan || '—')}</div>
+                    <div><strong>Ngày xuất:</strong> ${Ui.formatDateTime(p.ngayXuat || p.ngayLap)}</div>
+                  </div>
+                  <table><thead><tr><th>Mã VT</th><th>Tên vật tư</th><th>Vị trí</th><th class="text-right">SL Duyệt</th><th class="text-right">Thực xuất</th></tr></thead>
+                  <tbody>${lines.map((l) => `<tr><td class="mono">${E(l.maVt)}</td><td>${E(l.tenVt || l.maVt)}</td><td class="mono">${E(l.maViTri || '—')}</td><td class="text-right">${Ui.formatNumber(l.soLuongDuyet)}</td><td class="text-right">${Ui.formatNumber(l.soLuongThucXuat)}</td></tr>`).join('')}</tbody></table>
+                  <div class="sign-row"><div><strong>Thủ kho xuất</strong><br><br><br>${E(p.tenNvXuat || '')}</div><div><strong>Đại diện bên nhận</strong><br><br><br>${p.xacNhanHaiBen ? 'Đã ký nhận ' + Ui.formatDateTime(p.thoiGianKyNhan) : 'Ký tên'}</div></div>`
+                );
+              });
+            }
           });
         } catch (err) {
           Ui.toast('danger', 'Lỗi tải phiếu xuất', err.message);
@@ -364,16 +407,38 @@
         const ma = btn.getAttribute('data-id');
         const ok = await Ui.confirmDialog({
           title: 'Xác nhận ký nhận Biên bản Bàn giao (BBBG)',
-          message: `Xác nhận đại diện phòng ban & thủ kho đã ký nhận đủ vật tư trên phiếu ${ma}? Yêu cầu cấp phát liên kết sẽ chuyển sang HOAN_THANH.`,
+          message: `Xác nhận đại diện phòng ban & thủ kho đã ký nhận đủ vật tư trên phiếu ${ma}? Hệ thống sẽ trừ tồn kho nguyên tử và chuyển yêu cầu sang HOAN_THANH.`,
           confirmText: 'Ký nhận BBBG'
         });
         if (!ok) return;
         try {
           await Api.handoverExport(ma);
-          Ui.toast('success', 'Hoàn tất bàn giao', `Phiếu ${ma} đã xác nhận ký nhận hai bên`);
+          Ui.toast('success', 'Hoàn tất bàn giao', `Phiếu ${ma} đã trừ tồn và xác nhận ký nhận hai bên`);
           await renderExports(container, ctx);
+          if (ctx.refreshNotifications) ctx.refreshNotifications();
         } catch (err) {
           Ui.toast('danger', 'Lỗi ký nhận BBBG', err.message);
+        }
+      });
+    });
+
+    container.querySelectorAll('.btn-cancel-pxk').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ma = btn.getAttribute('data-id');
+        const ok = await Ui.confirmDialog({
+          title: 'Hủy phiếu xuất chờ bàn giao (UC06 E4)',
+          message: `Xác nhận hủy phiếu ${ma}? Toàn bộ số lượng đã giữ chỗ sẽ được giải phóng.`,
+          confirmText: 'Hủy phiếu xuất',
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          await Api.cancelExport(ma);
+          Ui.toast('success', 'Đã hủy giao nhận', `Đã hủy ${ma} và giải phóng giữ chỗ tồn kho`);
+          await renderExports(container, ctx);
+          if (ctx.refreshNotifications) ctx.refreshNotifications();
+        } catch (err) {
+          Ui.toast('danger', 'Không thể hủy phiếu xuất', err.message);
         }
       });
     });
@@ -501,6 +566,9 @@
             if (!maYc) return;
             try {
               const detail = await Api.getRequest(maYc);
+              if (detail.maKhoDuyet) {
+                khoSel.value = detail.maKhoDuyet;
+              }
               if (detail.maPhongBan) pbSel.value = detail.maPhongBan;
               const approvedLines = (detail.chiTiet || []).filter((c) => Number(c.soLuongDuyet) > 0);
               if (approvedLines.length > 0) {
@@ -526,6 +594,10 @@
             const lyDo = reasonSel.value;
             if (lyDo === 'CAP_PHAT_NOI_BO' && !ycSel.value) {
               Ui.toast('warning', 'Thiếu yêu cầu (BR22)', 'Xuất cấp phát nội bộ bắt buộc chọn Yêu cầu đã duyệt');
+              return;
+            }
+            if (lyDo === 'CHUYEN_KHO_DI' && !document.getElementById('pxk-dest-kho').value) {
+              Ui.toast('warning', 'Thiếu kho nhận (BR14)', 'Xuất điều chuyển bắt buộc chọn kho nhận');
               return;
             }
             const itemRows = Array.from(linesEl.querySelectorAll('.pxk-line-row')).map((r) => ({
@@ -610,7 +682,9 @@
                   <td class="text-sm">${Ui.formatDateTime(a.ngayHoanTat)}</td>
                   <td>${Ui.renderBadge(a.trangThai)}</td>
                   <td class="text-right">
+                    ${a.trangThai === 'MOI_TAO' && isMgr ? `<button type="button" class="btn btn-primary btn-sm btn-start-audit" data-id="${A(a.maPhien)}">Bắt đầu</button>` : ''}
                     ${a.trangThai === 'DANG_KIEM_DEM' && canCount ? `<button type="button" class="btn btn-warning btn-sm btn-blind-count" data-id="${A(a.maPhien)}">Phiếu kiểm đếm mù</button>` : ''}
+                    ${(a.trangThai === 'MOI_TAO' || a.trangThai === 'DANG_KIEM_DEM') && isMgr ? `<button type="button" class="btn btn-outline btn-sm text-danger btn-cancel-audit" data-id="${A(a.maPhien)}">Hủy</button>` : ''}
                     <button type="button" class="btn btn-outline btn-sm btn-audit-detail" data-id="${A(a.maPhien)}">${a.trangThai === 'CHO_DUYET_KQ' && isMgr ? 'Đối soát &amp; Duyệt' : 'Chi tiết'}</button>
                   </td>
                 </tr>
@@ -715,7 +789,7 @@
                         </td>
                         ${blindMode ? '' : `<td class="text-right">${deltaBadge}</td>`}
                         <td>
-                          ${editable ? `<input type="text" value="${A(it.lyDoChenhLech || '')}" class="form-control aud-reason" placeholder="Ghi chú / giải trình chênh lệch...">` : `<span class="text-sm">${E(it.lyDoChenhLech || '—')}</span>`}
+                          ${(editable || canApprove) ? `<input type="text" value="${A(it.lyDoChenhLech || '')}" class="form-control aud-reason" placeholder="Ghi chú / giải trình chênh lệch...">` : `<span class="text-sm">${E(it.lyDoChenhLech || '—')}</span>`}
                         </td>
                       </tr>
                     `;
@@ -725,12 +799,38 @@
             </div>
           `,
           footerHtml: `
+            <button type="button" class="btn btn-outline" id="aud-print">${blindMode ? 'In Count Sheet' : 'In Biên bản'}</button>
+            ${isMgr && !blindMode ? '<button type="button" class="btn btn-outline" id="aud-xlsx">Xuất Excel</button>' : ''}
             <button type="button" class="btn btn-outline" id="aud-close">Đóng</button>
             ${editable ? '<button type="button" class="btn btn-primary" id="aud-save-counts">Ghi nhận số liệu đếm</button>' : ''}
-            ${canApprove ? '<button type="button" class="btn btn-warning" id="aud-recount">Yêu cầu đếm lại</button><button type="button" class="btn btn-success" id="aud-approve">Phê duyệt &amp; Sinh PCB</button>' : ''}
+            ${canApprove ? '<button type="button" class="btn btn-outline" id="aud-save-reasons">Lưu giải trình (BR28)</button><button type="button" class="btn btn-warning" id="aud-recount">Yêu cầu đếm lại</button><button type="button" class="btn btn-success" id="aud-approve">Phê duyệt &amp; Sinh PCB</button>' : ''}
           `,
           onMount: () => {
             document.getElementById('aud-close').addEventListener('click', () => Ui.closeModal());
+            document.getElementById('aud-print').addEventListener('click', () => {
+              Ui.printDocument(
+                `${blindMode ? 'Phiếu kiểm đếm mù' : 'Biên bản kiểm kê'} — ${audit.maPhien}`,
+                `<div class="meta">
+                  <div><strong>Mã phiên:</strong> <span class="mono">${E(audit.maPhien)}</span></div>
+                  <div><strong>Kho:</strong> ${E(audit.tenKho || audit.maKho)}</div>
+                  <div><strong>Trưởng ban:</strong> ${E(audit.tenTruongBanKk || audit.truongBanKk)}</div>
+                  <div><strong>Trạng thái:</strong> ${E(audit.trangThai)}</div>
+                </div>
+                <table><thead><tr><th>Mã VT</th><th>Tên vật tư</th>${blindMode ? '' : '<th class="text-right">SL Sổ sách</th>'}<th class="text-right">SL Thực tế</th>${blindMode ? '' : '<th class="text-right">Lệch</th>'}<th>Giải trình</th></tr></thead>
+                <tbody>${items.map((it) => `<tr><td class="mono">${E(it.maVt)}</td><td>${E(it.tenVt || it.maVt)}</td>${blindMode ? '' : `<td class="text-right">${Ui.formatNumber(it.soLuongSoSach)}</td>`}<td class="text-right">${blindMode ? '' : Ui.formatNumber(it.soLuongThucTe)}</td>${blindMode ? '' : `<td class="text-right">${it.chenhLech != null ? it.chenhLech : ''}</td>`}<td>${E(it.lyDoChenhLech || '')}</td></tr>`).join('')}</tbody></table>`
+              );
+            });
+            const xlsxBtn = document.getElementById('aud-xlsx');
+            if (xlsxBtn) {
+              xlsxBtn.addEventListener('click', async () => {
+                try {
+                  const fname = await Api.exportAuditReport(maPhien, 'xlsx');
+                  Ui.toast('success', 'Đã xuất Excel', `Tệp ${fname} đã được tải xuống`);
+                } catch (err) {
+                  Ui.toast('danger', 'Lỗi xuất Excel', err.message);
+                }
+              });
+            }
             if (editable) {
               document.getElementById('aud-save-counts').addEventListener('click', async () => {
                 const countItems = Array.from(document.querySelectorAll('#audit-items-body tr')).map((tr) => ({
@@ -749,6 +849,20 @@
               });
             }
             if (canApprove) {
+              function collectExplanations() {
+                return Array.from(document.querySelectorAll('#audit-items-body tr')).map((tr) => ({
+                  maVt: tr.getAttribute('data-vt'),
+                  lyDoChenhLech: tr.querySelector('.aud-reason').value.trim()
+                }));
+              }
+              document.getElementById('aud-save-reasons').addEventListener('click', async () => {
+                try {
+                  await Api.updateAuditExplanations(maPhien, { items: collectExplanations() });
+                  Ui.toast('success', 'Đã lưu giải trình', `Đã cập nhật giải trình chênh lệch cho ${maPhien}`);
+                } catch (err) {
+                  Ui.toast('danger', 'Lỗi lưu giải trình', err.message);
+                }
+              });
               document.getElementById('aud-recount').addEventListener('click', async () => {
                 try {
                   await Api.recountAudit(maPhien);
@@ -761,6 +875,7 @@
               });
               document.getElementById('aud-approve').addEventListener('click', async () => {
                 try {
+                  await Api.updateAuditExplanations(maPhien, { items: collectExplanations() });
                   const approved = await Api.approveAudit(maPhien);
                   Ui.closeModal(true);
                   const pcbs = (approved && approved.phieuCanBangCodes) || [];
@@ -778,6 +893,37 @@
       }
     }
 
+    container.querySelectorAll('.btn-start-audit').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ma = btn.getAttribute('data-id');
+        try {
+          await Api.startAudit(ma);
+          Ui.toast('success', 'Đã bắt đầu kiểm đếm', `Phiên ${ma} đã chụp snapshot và khóa kho (BR27)`);
+          await renderAudits(container, ctx);
+        } catch (err) {
+          Ui.toast('danger', 'Lỗi bắt đầu kiểm kê', err.message);
+        }
+      });
+    });
+    container.querySelectorAll('.btn-cancel-audit').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ma = btn.getAttribute('data-id');
+        const ok = await Ui.confirmDialog({
+          title: 'Hủy phiên kiểm kê (UC07 Alt A2)',
+          message: `Xác nhận hủy phiên ${ma} và mở khóa kho?`,
+          confirmText: 'Hủy phiên',
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          await Api.cancelAudit(ma);
+          Ui.toast('success', 'Đã hủy phiên', `Phiên ${ma} đã hủy và kho đã mở khóa`);
+          await renderAudits(container, ctx);
+        } catch (err) {
+          Ui.toast('danger', 'Không thể hủy phiên', err.message);
+        }
+      });
+    });
     container.querySelectorAll('.btn-blind-count').forEach((btn) => {
       btn.addEventListener('click', () => openAuditModal(btn.getAttribute('data-id'), true));
     });
@@ -792,7 +938,7 @@
   let cardFilters = { maKho: '', maVt: '' };
 
   async function renderReports(container, ctx) {
-    const canXnt = hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_MGR', 'ROLE_ADMIN']);
+    const canXnt = hasRole(ctx.user, 'ROLE_WAREHOUSE_MGR');
     if (!canXnt && (reportTab === 'xnt' || reportTab === 'dept')) {
       reportTab = 'cards';
     }
@@ -846,7 +992,11 @@
       <div class="card">
         <div class="card-header">
           <h2 class="card-title">Báo cáo Xuất - Nhập - Tồn (<code>v_bao_cao_xnt</code>)</h2>
-          <button type="button" class="btn btn-success btn-sm" id="btn-export-xnt-csv">${Ui.icon('download')} Xuất CSV (UTF-8 BOM)</button>
+          <div class="flex gap-8">
+            <button type="button" class="btn btn-success btn-sm" id="btn-export-xnt-xlsx">${Ui.icon('download')} Xuất Excel (.xlsx)</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-export-xnt-csv">${Ui.icon('download')} Xuất CSV</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-print-xnt">In / Lưu PDF</button>
+          </div>
         </div>
         <div class="card-body">
           <form id="xnt-filter-form" class="filter-bar">
@@ -917,6 +1067,15 @@
       await renderReportXnt(target);
     });
 
+    document.getElementById('btn-export-xnt-xlsx').addEventListener('click', async () => {
+      try {
+        const fname = await Api.exportXntXlsx(xntFilters);
+        Ui.toast('success', 'Đã xuất Excel', `Tệp ${fname} đã được tải xuống`);
+      } catch (err) {
+        Ui.toast('danger', 'Lỗi xuất Excel', err.message);
+      }
+    });
+
     document.getElementById('btn-export-xnt-csv').addEventListener('click', async () => {
       try {
         const fname = await Api.exportXntCsv(xntFilters);
@@ -924,6 +1083,14 @@
       } catch (err) {
         Ui.toast('danger', 'Lỗi xuất CSV', err.message);
       }
+    });
+
+    document.getElementById('btn-print-xnt').addEventListener('click', () => {
+      Ui.printDocument(
+        'Báo cáo Xuất - Nhập - Tồn (XNT)',
+        `<table><thead><tr><th>Kỳ</th><th>Kho</th><th>Mã VT</th><th>Tên vật tư</th><th>ĐVT</th><th class="text-right">Tồn đầu</th><th class="text-right">Tổng nhập</th><th class="text-right">Tổng xuất</th><th class="text-right">Tồn cuối</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr><td class="mono">${Ui.formatDate(r.kyBaoCao)}</td><td class="mono">${E(r.maKho)}</td><td class="mono">${E(r.maVt)}</td><td>${E(r.tenVt || r.maVt)}</td><td>${E(r.donViTinh || '')}</td><td class="text-right">${Ui.formatNumber(r.tongTonDau)}</td><td class="text-right">${Ui.formatNumber(r.tongNhap)}</td><td class="text-right">${Ui.formatNumber(r.tongXuat)}</td><td class="text-right"><strong>${Ui.formatNumber(r.tongTonCuoi)}</strong></td></tr>`).join('')}</tbody></table>`
+      );
     });
   }
 
@@ -1052,6 +1219,10 @@
       <div class="card">
         <div class="card-header">
           <h2 class="card-title">Thống kê Cấp phát theo Phòng ban</h2>
+          <div class="flex gap-8">
+            <button type="button" class="btn btn-success btn-sm" id="btn-export-dept-xlsx">${Ui.icon('download')} Xuất Excel (.xlsx)</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-print-dept">In / Lưu PDF</button>
+          </div>
         </div>
         <div class="card-body">
           <div class="mb-16">
@@ -1089,6 +1260,23 @@
         </div>
       </div>
     `;
+
+    document.getElementById('btn-export-dept-xlsx').addEventListener('click', async () => {
+      try {
+        const fname = await Api.exportAllocationsByDept('xlsx');
+        Ui.toast('success', 'Đã xuất Excel', `Tệp ${fname} đã được tải xuống`);
+      } catch (err) {
+        Ui.toast('danger', 'Lỗi xuất Excel', err.message);
+      }
+    });
+
+    document.getElementById('btn-print-dept').addEventListener('click', () => {
+      Ui.printDocument(
+        'Thống kê Cấp phát theo Phòng ban',
+        `<table><thead><tr><th>Mã PB</th><th>Tên phòng ban</th><th class="text-right">Số YC</th><th class="text-right">SL Yêu cầu</th><th class="text-right">SL Duyệt</th><th class="text-right">SL Thực xuất</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr><td class="mono">${E(r.maPhongBan)}</td><td>${E(r.tenPhongBan || r.maPhongBan)}</td><td class="text-right">${Ui.formatNumber(r.soYeuCau || 0)}</td><td class="text-right">${Ui.formatNumber(r.tongSoLuongYeuCau || 0)}</td><td class="text-right">${Ui.formatNumber(r.tongSoLuongDuyet || 0)}</td><td class="text-right"><strong>${Ui.formatNumber(r.tongSoLuongDaXuat || 0)}</strong></td></tr>`).join('')}</tbody></table>`
+      );
+    });
   }
 
   // ==================== PDA BARCODE / QR QUICK MODE (>= 360x640) ====================

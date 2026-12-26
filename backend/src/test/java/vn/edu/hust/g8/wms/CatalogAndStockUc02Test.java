@@ -68,6 +68,17 @@ class CatalogAndStockUc02Test {
                         ))))
                 .andExpect(status().isOk());
 
+        // BR10: Duplicate category name under same parent -> 409
+        mockMvc.perform(post("/api/v1/catalog/categories")
+                        .header("Authorization", "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "maDanhMuc", "DM-UC02-DUP-NAME",
+                                "tenDanhMuc", "danh mục con uc02",
+                                "maDanhMucCha", "DM-UC02-ROOT"
+                        ))))
+                .andExpect(status().isConflict());
+
         // BR11/INV-03: Cycle detection -> set DM-UC02-ROOT parent to DM-UC02-CHILD
         mockMvc.perform(put("/api/v1/catalog/categories/DM-UC02-ROOT")
                         .header("Authorization", "Bearer " + mgrToken)
@@ -131,7 +142,14 @@ class CatalogAndStockUc02Test {
                         ))))
                 .andExpect(status().isConflict());
 
-        // BR09: Soft status change
+        // BR09: Cannot deactivate item that still has stock > 0 -> 422
+        mockMvc.perform(patch("/api/v1/catalog/items/VT-GIAY-A4/status")
+                        .header("Authorization", "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("trangThai", "NGUNG_SU_DUNG"))))
+                .andExpect(status().isUnprocessableEntity());
+
+        // BR09: Soft status change succeeds when stock = 0
         mockMvc.perform(patch("/api/v1/catalog/items/VT-UC02-001/status")
                         .header("Authorization", "Bearer " + mgrToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -139,7 +157,39 @@ class CatalogAndStockUc02Test {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.trangThai").value("NGUNG_SU_DUNG"));
 
-        // 4-level location creation
+        // Warehouse & Location CRUD
+        mockMvc.perform(post("/api/v1/catalog/warehouses")
+                        .header("Authorization", "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "maKho", "KHO-TEST-02",
+                                "tenKho", "Kho Test 02",
+                                "diaChi", "Số 2 Test",
+                                "maQuanLy", "NV003"
+                        ))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/v1/catalog/warehouses/KHO-TEST-02")
+                        .header("Authorization", "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "tenKho", "Kho Test 02 Updated",
+                                "diaChi", "Số 22 Test"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tenKho").value("Kho Test 02 Updated"));
+
+        // Delete referenced warehouse KHO-TT-01 -> 409
+        mockMvc.perform(delete("/api/v1/catalog/warehouses/KHO-TT-01")
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isConflict());
+
+        // Delete unreferenced warehouse KHO-TEST-02 -> 200
+        mockMvc.perform(delete("/api/v1/catalog/warehouses/KHO-TEST-02")
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isOk());
+
+        // 4-level location creation, update, delete
         mockMvc.perform(post("/api/v1/catalog/warehouses/KHO-TT-01/locations")
                         .header("Authorization", "Bearer " + mgrToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -150,6 +200,29 @@ class CatalogAndStockUc02Test {
                                 "tang", "Tầng 1",
                                 "oKe", "Ô 01"
                         ))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/v1/catalog/warehouses/KHO-TT-01/locations/D-01-1-01")
+                        .header("Authorization", "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "maViTri", "D-01-1-01",
+                                "dayKe", "Dãy D",
+                                "ke", "Kệ 02",
+                                "tang", "Tầng 1",
+                                "oKe", "Ô 01"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ke").value("Kệ 02"));
+
+        // Delete referenced location A-01-2-03 -> 409
+        mockMvc.perform(delete("/api/v1/catalog/warehouses/KHO-TT-01/locations/A-01-2-03")
+                        .header("Authorization", "Bearer " + mgrToken))
+                .andExpect(status().isConflict());
+
+        // Delete unreferenced location D-01-1-01 -> 200
+        mockMvc.perform(delete("/api/v1/catalog/warehouses/KHO-TT-01/locations/D-01-1-01")
+                        .header("Authorization", "Bearer " + mgrToken))
                 .andExpect(status().isOk());
 
         // BR06/INV-04: invalid thresholds (min >= max) -> 422

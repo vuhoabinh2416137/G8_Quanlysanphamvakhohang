@@ -29,7 +29,7 @@ public class NhapKhoController {
     }
 
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('WAREHOUSE_STAFF','WAREHOUSE_MGR')")
     public ResponseEntity<ApiResponse<List<PhieuNhapKho>>> listImports(
             @RequestParam(required = false) String maKho,
             @RequestParam(required = false) String lyDoNhap
@@ -38,13 +38,13 @@ public class NhapKhoController {
     }
 
     @GetMapping("/{maPhieuNhap}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('WAREHOUSE_STAFF','WAREHOUSE_MGR')")
     public ResponseEntity<ApiResponse<PhieuNhapKho>> getImportDetail(@PathVariable String maPhieuNhap) {
         return ResponseEntity.ok(ApiResponse.ok(nhapKhoService.getImportDetail(maPhieuNhap)));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('WAREHOUSE_STAFF','WAREHOUSE_MGR')")
+    @PreAuthorize("hasRole('WAREHOUSE_STAFF')")
     public ResponseEntity<ApiResponse<PhieuNhapKho>> createImport(@Valid @RequestBody TaoPhieuNhapRequest request) {
         PhieuNhapKho created = nhapKhoService.createImport(request);
         return ResponseEntity.status(HttpStatus.CREATED)

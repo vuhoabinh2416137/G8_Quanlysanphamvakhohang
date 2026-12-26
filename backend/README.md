@@ -1,6 +1,6 @@
 # Backend Blueprint — G8 Internal WMS
 
-> **Trạng thái:** Sẵn sàng khởi tạo mã nguồn (`pom.xml`, Spring Boot 3 / Java 17) trong giai đoạn lập trình.  
+> **Trạng thái:** Đã hoàn thiện mã nguồn Backend (Spring Boot 3.3.5 / Java 17), đầy đủ 7 phân hệ UC01–UC07, 41 BRs, 7 INVs, và bộ kiểm thử tự động JUnit 5 / MockMvc.  
 > **Tài liệu tham chiếu:** [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) · [../database/schema.sql](../database/schema.sql)
 
 ---

@@ -89,6 +89,20 @@ class AllocationWorkflowUc03Uc04Test {
         String maYc = objectMapper.readTree(created.getResponse().getContentAsString())
                 .path("data").path("maYeuCau").asText();
 
+        // UC03 Alt A1: Edit draft request MOI_TAO
+        mockMvc.perform(put("/api/v1/allocations/requests/" + maYc)
+                        .header("Authorization", "Bearer " + deptToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "maPhongBan", "PB-KT",
+                                "ngayMongMuonNhan", today,
+                                "mucDichSuDung", "Chuột không dây dự phòng (đã sửa)",
+                                "guiNgay", false,
+                                "items", List.of(Map.of("maVt", "VT-LOGI-M331", "soLuongYeuCau", 3))
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.chiTiet[0].soLuongYeuCau").value(3));
+
         mockMvc.perform(post("/api/v1/allocations/requests/" + maYc + "/submit")
                         .header("Authorization", "Bearer " + deptToken))
                 .andExpect(status().isOk())
@@ -131,7 +145,18 @@ class AllocationWorkflowUc03Uc04Test {
         String maYc1 = objectMapper.readTree(req1.getResponse().getContentAsString())
                 .path("data").path("maYeuCau").asText();
 
-        // Partial approval of 3 units -> reserves 3 units
+        // Consistency check: DUYET_MOT_PHAN with full requested qty -> 422
+        mockMvc.perform(put("/api/v1/allocations/requests/" + maYc1 + "/decision")
+                        .header("Authorization", "Bearer " + mgrToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "maKho", "KHO-TT-01",
+                                "quyetDinh", "DUYET_MOT_PHAN",
+                                "items", List.of(Map.of("maVt", "VT-LOGI-M331", "soLuongDuyet", 5))
+                        ))))
+                .andExpect(status().isUnprocessableEntity());
+
+        // Partial approval of 3 units -> reserves 3 units and stores maKhoDuyet
         mockMvc.perform(put("/api/v1/allocations/requests/" + maYc1 + "/decision")
                         .header("Authorization", "Bearer " + mgrToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -143,6 +168,7 @@ class AllocationWorkflowUc03Uc04Test {
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.trangThai").value("DA_DUYET"))
+                .andExpect(jsonPath("$.data.maKhoDuyet").value("KHO-TT-01"))
                 .andExpect(jsonPath("$.data.chiTiet[0].soLuongDuyet").value(3))
                 .andExpect(jsonPath("$.data.lichSuPheDuyet.length()").value(1));
 

@@ -15,7 +15,9 @@ import vn.edu.hust.g8.wms.pd.quantri.AuditLogRecorder;
 import vn.edu.hust.g8.wms.pd.vanhanhkho.dto.TaoPhieuNhapRequest;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class NhapKhoService {
@@ -49,6 +51,9 @@ public class NhapKhoService {
     @Transactional
     public PhieuNhapKho createImport(TaoPhieuNhapRequest request) {
         LyDoNhap lyDo = parseLyDoNhap(request.getLyDoNhap());
+        if (lyDo == LyDoNhap.KIEM_KE_THUA) {
+            throw new BusinessException("Phiếu nhập cân bằng KIEM_KE_THUA được hệ thống tự động sinh khi phê duyệt phiên kiểm kê (BR29)");
+        }
         String maKho = request.getMaKho().trim();
 
         if (!phieuNhapKhoDAM.existsKho(maKho)) {
@@ -56,6 +61,10 @@ public class NhapKhoService {
         }
 
         String maKhoNguon = trimToNull(request.getMaKhoNguon());
+        // BR14: Nhập điều chuyển bắt buộc khai báo kho nguồn
+        if (lyDo == LyDoNhap.CHUYEN_KHO_DEN && maKhoNguon == null) {
+            throw new BusinessException("Nhập kho điều chuyển (CHUYEN_KHO_DEN) bắt buộc phải chọn kho nguồn (BR14)");
+        }
         if (maKhoNguon != null) {
             if (!phieuNhapKhoDAM.existsKho(maKhoNguon)) {
                 throw new ResourceNotFoundException("Không tìm thấy kho nguồn: " + maKhoNguon);
@@ -71,12 +80,16 @@ public class NhapKhoService {
         }
 
         List<MucNhapKho> items = new ArrayList<>();
+        Set<String> seenItems = new HashSet<>();
         for (TaoPhieuNhapRequest.MucNhapRequest itemReq : request.getItems()) {
             // BR15: Số lượng giao & thực nhận phải > 0
             if (itemReq.getSoLuongGiao() <= 0 || itemReq.getSoLuongThucNhan() <= 0) {
                 throw new BusinessException("Số lượng giao và số lượng thực nhận phải lớn hơn 0 (BR15)");
             }
             String maVt = itemReq.getMaVt().trim();
+            if (!seenItems.add(maVt)) {
+                throw new BusinessException("Vật tư " + maVt + " bị trùng lặp trên nhiều dòng trong cùng phiếu nhập");
+            }
             // BR16: Chỉ nhập vật tư đang ở trạng thái DANG_SU_DUNG
             String trangThaiVt = phieuNhapKhoDAM.findVatTuTrangThai(maVt)
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + maVt));
@@ -85,6 +98,18 @@ public class NhapKhoService {
                         "Vật tư " + maVt + " đang ở trạng thái " + trangThaiVt
                                 + ", chỉ được phép nhập vật tư DANG_SU_DUNG (BR16)"
                 );
+            }
+
+            // BR25: Điều chuyển kho đến không được vượt quá số lượng đã xuất CHUYEN_KHO_DI từ kho nguồn chưa nhập
+            if (lyDo == LyDoNhap.CHUYEN_KHO_DEN) {
+                int pendingQty = phieuNhapKhoDAM.findPendingTransferQuantity(maKhoNguon, maKho, maVt);
+                if (itemReq.getSoLuongThucNhan() > pendingQty) {
+                    throw new BusinessException(
+                            "Số lượng nhập điều chuyển (" + itemReq.getSoLuongThucNhan()
+                                    + ") vượt quá số lượng đang chờ nhập từ kho " + maKhoNguon
+                                    + " (" + pendingQty + ") cho vật tư " + maVt + " (BR25)"
+                    );
+                }
             }
 
             String maViTri = trimToNull(itemReq.getMaViTri());
@@ -104,17 +129,9 @@ public class NhapKhoService {
         String actorUsername = SecurityUtils.getCurrentUsername();
         String actorMaNv = resolveActorMaNv(actorUsername);
 
-        PhieuKhoFactory.PhieuHeader header = phieuKhoFactory.createPhieuNhapHeader(maKho, lyDo, actorMaNv, null);
-        PhieuNhapKho phieu = new PhieuNhapKho();
-        phieu.setMaPhieuNhap(header.maPhieu());
-        phieu.setMaKho(maKho);
-        phieu.setMaKhoNguon(maKhoNguon);
-        phieu.setMaNvNhap(actorMaNv);
-        phieu.setMaPhienKiemKe(null);
-        phieu.setLyDoNhap(header.lyDo());
-        phieu.setNgayNhap(header.ngayLap());
-        phieu.setGhiChu(request.getGhiChu());
-        phieu.setTrangThai(header.trangThai());
+        PhieuNhapKho phieu = phieuKhoFactory.createPhieuNhap(
+                maKho, maKhoNguon, lyDo, actorMaNv, null, request.getGhiChu()
+        );
         for (MucNhapKho muc : items) {
             muc.setMaPhieuNhap(phieu.getMaPhieuNhap());
         }

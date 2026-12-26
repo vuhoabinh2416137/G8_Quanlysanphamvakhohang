@@ -64,23 +64,25 @@ public class ViTriKhoDAM extends AbstractDAM<ViTriKho, String> {
     }
 
     public boolean existsUnique4Cap(String maKho, String dayKe, String ke, String tang, String oKe) {
-        Connection conn = getConnection();
-        PreparedStatement stmt = null;
-        ResultSet rs = null;
-        try {
-            stmt = conn.prepareStatement("SELECT COUNT(*) FROM vi_tri_kho WHERE ma_kho = ? AND day_ke = ? AND ke = ? AND tang = ? AND o_ke = ?");
-            stmt.setString(1, maKho);
-            stmt.setString(2, dayKe);
-            stmt.setString(3, ke);
-            stmt.setString(4, tang);
-            stmt.setString(5, oKe);
-            rs = stmt.executeQuery();
-            return rs.next() && rs.getInt(1) > 0;
-        } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi kiểm tra trùng vị trí kho: " + ex.getMessage(), ex);
-        } finally {
-            mutedClose(conn, stmt, rs);
+        return existsUnique4CapExcluding(maKho, dayKe, ke, tang, oKe, null);
+    }
+
+    public boolean existsUnique4CapExcluding(String maKho, String dayKe, String ke, String tang, String oKe, String excludeMaViTri) {
+        if (excludeMaViTri == null || excludeMaViTri.isBlank()) {
+            return queryInt(
+                    "SELECT COUNT(*) FROM vi_tri_kho WHERE ma_kho = ? AND day_ke = ? AND ke = ? AND tang = ? AND o_ke = ?",
+                    maKho, dayKe, ke, tang, oKe
+            ) > 0;
         }
+        return queryInt(
+                "SELECT COUNT(*) FROM vi_tri_kho WHERE ma_kho = ? AND day_ke = ? AND ke = ? AND tang = ? AND o_ke = ? AND ma_vi_tri <> ?",
+                maKho, dayKe, ke, tang, oKe, excludeMaViTri
+        ) > 0;
+    }
+
+    public boolean isReferenced(String maViTri) {
+        return queryInt("SELECT COUNT(*) FROM muc_nhap_kho WHERE ma_vi_tri = ?", maViTri) > 0
+                || queryInt("SELECT COUNT(*) FROM muc_xuat_kho WHERE ma_vi_tri = ?", maViTri) > 0;
     }
 
     @Override

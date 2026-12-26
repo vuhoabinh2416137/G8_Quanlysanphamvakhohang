@@ -57,6 +57,15 @@ public class KhoDAM extends AbstractDAM<Kho, String> {
         return executeUpdate("DELETE FROM kho WHERE ma_kho = ?", entity.getMaKho()) > 0;
     }
 
+    public boolean isReferenced(String maKho) {
+        return queryInt("SELECT COUNT(*) FROM ton_kho WHERE ma_kho = ?", maKho) > 0
+                || queryInt("SELECT COUNT(*) FROM vi_tri_kho WHERE ma_kho = ?", maKho) > 0
+                || queryInt("SELECT COUNT(*) FROM phieu_nhap_kho WHERE ma_kho = ? OR ma_kho_nguon = ?", maKho, maKho) > 0
+                || queryInt("SELECT COUNT(*) FROM phieu_xuat_kho WHERE ma_kho = ? OR ma_kho_nhan = ?", maKho, maKho) > 0
+                || queryInt("SELECT COUNT(*) FROM phien_kiem_ke WHERE ma_kho = ?", maKho) > 0
+                || queryInt("SELECT COUNT(*) FROM yeu_cau_cap_phat WHERE ma_kho_duyet = ?", maKho) > 0;
+    }
+
     public boolean ping() {
         Connection conn = getConnection();
         PreparedStatement stmt = null;

@@ -18,6 +18,7 @@ import vn.edu.hust.g8.wms.pd.quantri.NhatKyKiemToan;
 import vn.edu.hust.g8.wms.pd.quantri.PhongBan;
 import vn.edu.hust.g8.wms.pd.quantri.QuanTriService;
 import vn.edu.hust.g8.wms.pd.quantri.QuantriDtos;
+import vn.edu.hust.g8.wms.pd.quantri.Quyen;
 import vn.edu.hust.g8.wms.pd.quantri.VaiTro;
 
 import java.util.List;
@@ -113,6 +114,19 @@ public class QuanTriController {
     @GetMapping("/roles")
     public ApiResponse<List<VaiTro>> listRoles() {
         return ApiResponse.ok(quanTriService.listRoles());
+    }
+
+    @GetMapping("/permissions")
+    public ApiResponse<List<Quyen>> listPermissions() {
+        return ApiResponse.ok(quanTriService.listPermissions());
+    }
+
+    @PutMapping("/roles/{maVaiTro}/permissions")
+    public ApiResponse<VaiTro> updateRolePermissions(
+            @PathVariable String maVaiTro,
+            @Valid @RequestBody QuantriDtos.UpdateRolePermissionsRequest request
+    ) {
+        return ApiResponse.ok("Cập nhật quyền vai trò thành công", quanTriService.updateRolePermissions(maVaiTro, request));
     }
 
     @GetMapping("/audit-logs")

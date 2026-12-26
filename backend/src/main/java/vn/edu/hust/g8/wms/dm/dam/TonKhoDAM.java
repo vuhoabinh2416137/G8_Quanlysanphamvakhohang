@@ -183,20 +183,23 @@ public class TonKhoDAM extends AbstractDAM<TonKho, String> {
         );
     }
 
+    public int sumTotalStockByVatTu(String maVt) {
+        return queryInt("SELECT COALESCE(SUM(so_luong_thuc_te), 0) FROM ton_kho WHERE ma_vt = ?", maVt);
+    }
+
     public boolean isKhoLocked(String maKho) {
-        Connection conn = getConnection();
-        PreparedStatement stmt = null;
-        ResultSet rs = null;
-        try {
-            stmt = conn.prepareStatement("SELECT COUNT(*) FROM ton_kho WHERE ma_kho = ? AND dang_khoa_kiem_ke = TRUE");
-            stmt.setString(1, maKho);
-            rs = stmt.executeQuery();
-            return rs.next() && rs.getInt(1) > 0;
-        } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi kiểm tra khóa kiểm kê kho: " + ex.getMessage(), ex);
-        } finally {
-            mutedClose(conn, stmt, rs);
+        boolean tonKhoLocked = queryInt(
+                "SELECT COUNT(*) FROM ton_kho WHERE ma_kho = ? AND dang_khoa_kiem_ke = TRUE",
+                maKho
+        ) > 0;
+        if (tonKhoLocked) {
+            return true;
         }
+        // Bảo vệ BR27 ngay cả khi kho chưa có bản ghi ton_kho nào
+        return queryInt(
+                "SELECT COUNT(*) FROM phien_kiem_ke WHERE ma_kho = ? AND trang_thai IN ('DANG_KIEM_DEM', 'CHO_DUYET_KQ')",
+                maKho
+        ) > 0;
     }
 
     @Override

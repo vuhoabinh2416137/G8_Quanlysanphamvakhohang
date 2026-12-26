@@ -195,6 +195,7 @@ CREATE TABLE yeu_cau_cap_phat (
     ma_yeu_cau VARCHAR(30) PRIMARY KEY,
     ma_phong_ban VARCHAR(30) NOT NULL,
     ma_nv_yeu_cau VARCHAR(30) NOT NULL,
+    ma_kho_duyet VARCHAR(30),
     ngay_yeu_cau TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_mong_muon_nhan DATE NOT NULL,
     muc_dich_su_dung TEXT NOT NULL,
@@ -206,7 +207,8 @@ CREATE TABLE yeu_cau_cap_phat (
         trang_thai <> 'TU_CHOI' OR (ly_do_tu_choi IS NOT NULL AND LENGTH(TRIM(ly_do_tu_choi)) > 0)
     ),
     CONSTRAINT fk_yccp_phongban FOREIGN KEY (ma_phong_ban) REFERENCES phong_ban(ma_phong_ban),
-    CONSTRAINT fk_yccp_nvyeucau FOREIGN KEY (ma_nv_yeu_cau) REFERENCES nhan_vien(ma_nv)
+    CONSTRAINT fk_yccp_nvyeucau FOREIGN KEY (ma_nv_yeu_cau) REFERENCES nhan_vien(ma_nv),
+    CONSTRAINT fk_yccp_khoduyet FOREIGN KEY (ma_kho_duyet) REFERENCES kho(ma_kho)
 );
 
 -- 16. Bảng Chi tiết yêu cầu cấp phát
@@ -359,7 +361,27 @@ JOIN vat_tu vt ON vt.ma_vt = tk.ma_vt
 WHERE tk.so_luong_thuc_te <= tk.nguong_toi_thieu;
 
 CREATE OR REPLACE VIEW v_bao_cao_xnt AS
-WITH the_kho_theo_ky AS (
+WITH cac_ky AS (
+    SELECT DISTINCT CAST(DATE_TRUNC('MONTH', thoi_diem) AS DATE) AS ky_bao_cao
+    FROM the_kho
+),
+cap_kho_vt AS (
+    SELECT
+        ma_kho,
+        ma_vt,
+        MIN(CAST(DATE_TRUNC('MONTH', thoi_diem) AS DATE)) AS ky_dau
+    FROM the_kho
+    GROUP BY ma_kho, ma_vt
+),
+luoi_ky AS (
+    SELECT
+        c.ma_kho,
+        c.ma_vt,
+        ky.ky_bao_cao
+    FROM cap_kho_vt c
+    JOIN cac_ky ky ON ky.ky_bao_cao >= c.ky_dau
+),
+the_kho_theo_ky AS (
     SELECT
         tk.ma_kho,
         tk.ma_vt,
@@ -372,16 +394,42 @@ WITH the_kho_theo_ky AS (
         ) AS rn_dau
     FROM the_kho tk
 ),
-tong_hop_ky AS (
+phat_sinh_ky AS (
     SELECT
         ma_kho,
         ma_vt,
         ky_bao_cao,
-        MAX(CASE WHEN rn_dau = 1 THEN ton_sau_giao_dich - so_luong_phat_sinh END) AS tong_ton_dau,
+        MAX(CASE WHEN rn_dau = 1 THEN ton_sau_giao_dich - so_luong_phat_sinh END) AS ton_dau_co_ps,
         COALESCE(SUM(CASE WHEN so_luong_phat_sinh > 0 THEN so_luong_phat_sinh ELSE 0 END), 0) AS tong_nhap,
         COALESCE(SUM(CASE WHEN so_luong_phat_sinh < 0 THEN -so_luong_phat_sinh ELSE 0 END), 0) AS tong_xuat
     FROM the_kho_theo_ky
     GROUP BY ma_kho, ma_vt, ky_bao_cao
+),
+tong_hop_ky AS (
+    SELECT
+        l.ma_kho,
+        l.ma_vt,
+        l.ky_bao_cao,
+        COALESCE(
+            ps.ton_dau_co_ps,
+            (
+                SELECT prev.ton_sau_giao_dich
+                FROM the_kho prev
+                WHERE prev.ma_kho = l.ma_kho
+                  AND prev.ma_vt = l.ma_vt
+                  AND CAST(DATE_TRUNC('MONTH', prev.thoi_diem) AS DATE) < l.ky_bao_cao
+                ORDER BY prev.thoi_diem DESC, prev.ma_the_kho DESC
+                LIMIT 1
+            ),
+            0
+        ) AS tong_ton_dau,
+        COALESCE(ps.tong_nhap, 0) AS tong_nhap,
+        COALESCE(ps.tong_xuat, 0) AS tong_xuat
+    FROM luoi_ky l
+    LEFT JOIN phat_sinh_ky ps
+      ON ps.ma_kho = l.ma_kho
+     AND ps.ma_vt = l.ma_vt
+     AND ps.ky_bao_cao = l.ky_bao_cao
 )
 SELECT
     th.ma_kho,
@@ -411,4 +459,7 @@ CREATE INDEX idx_the_kho_thoi_diem ON the_kho(ma_kho, ma_vt, thoi_diem);
 CREATE INDEX idx_pnk_ngay_nhap ON phieu_nhap_kho(ngay_nhap);
 CREATE INDEX idx_pxk_ngay_xuat ON phieu_xuat_kho(ngay_xuat);
 CREATE INDEX idx_audit_log_thoi_diem ON nhat_ky_kiem_toan(ten_dang_nhap, thoi_diem);
+-- H2 không hỗ trợ Partial Unique Index (CREATE UNIQUE INDEX ... WHERE ...),
+-- nên trên H2 (demo/test) BR26 được cưỡng chế tại tầng nghiệp vụ (KiemKeService + PhienKiemKeDAM);
+-- trên PostgreSQL 16 (database/schema.sql) BR26 được bảo vệ ở cả tầng CSDL lẫn tầng dịch vụ.
 CREATE INDEX idx_pkk_kho_trang_thai ON phien_kiem_ke(ma_kho, trang_thai);
