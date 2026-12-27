@@ -18,13 +18,19 @@ import vn.edu.hust.g8.wms.pd.common.TrangThaiTaiKhoan;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class QuanTriService {
 
     private static final String DEFAULT_TEMP_PASSWORD = "Wms@2026";
+    private static final String ROLE_ADMIN = "ROLE_ADMIN";
+    private static final int MIN_PASSWORD_LENGTH = 6;
+    private static final Set<String> ALLOWED_DEPT_STATUSES = Set.of("HOAT_DONG", "NGUNG_HOAT_DONG");
+    private static final Set<String> ALLOWED_EMP_STATUSES = Set.of("DANG_LAM_VIEC", "TAM_NGHI", "NGHI_VIEC");
 
     private final PhongBanDAM phongBanDAM;
     private final NhanVienDAM nhanVienDAM;
@@ -62,20 +68,21 @@ public class QuanTriService {
 
     @Transactional
     public PhongBan createDepartment(QuantriDtos.DepartmentRequest req) {
-        if (req.getMaPhongBan() == null || req.getMaPhongBan().isBlank()) {
+        String maPb = normalizeBlank(req.getMaPhongBan());
+        if (maPb == null) {
             throw new BusinessException("Mã phòng ban không được để trống");
         }
-        String maPb = req.getMaPhongBan().trim();
         if (phongBanDAM.getById(maPb).isPresent()) {
             throw new ConflictException("Mã phòng ban đã tồn tại: " + maPb + " (BR30)");
         }
+        String trangThai = validateAllowedStatus(req.getTrangThai(), ALLOWED_DEPT_STATUSES, "Trạng thái phòng ban", "HOAT_DONG");
         PhongBan pb = new PhongBan(
                 maPb,
                 req.getTenPhongBan().trim(),
-                req.getDienThoai(),
-                req.getDiaDiem(),
+                normalizeBlank(req.getDienThoai()),
+                normalizeBlank(req.getDiaDiem()),
                 req.getHanMucKy() != null ? req.getHanMucKy() : BigDecimal.ZERO,
-                req.getTrangThai() != null && !req.getTrangThai().isBlank() ? req.getTrangThai() : "HOAT_DONG"
+                trangThai
         );
         phongBanDAM.add(pb);
         auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "CREATE_DEPARTMENT", "phong_ban:" + maPb, SecurityUtils.getClientIp());
@@ -84,31 +91,33 @@ public class QuanTriService {
 
     @Transactional
     public PhongBan updateDepartment(String maPhongBan, QuantriDtos.DepartmentRequest req) {
-        PhongBan existing = phongBanDAM.getById(maPhongBan)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng ban: " + maPhongBan));
+        String maPb = requireNonBlank(maPhongBan, "Mã phòng ban không được để trống");
+        PhongBan existing = phongBanDAM.getById(maPb)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng ban: " + maPb));
         existing.setTenPhongBan(req.getTenPhongBan().trim());
-        existing.setDienThoai(req.getDienThoai());
-        existing.setDiaDiem(req.getDiaDiem());
+        existing.setDienThoai(normalizeBlank(req.getDienThoai()));
+        existing.setDiaDiem(normalizeBlank(req.getDiaDiem()));
         if (req.getHanMucKy() != null) {
             existing.setHanMucKy(req.getHanMucKy());
         }
         if (req.getTrangThai() != null && !req.getTrangThai().isBlank()) {
-            existing.setTrangThai(req.getTrangThai());
+            existing.setTrangThai(validateAllowedStatus(req.getTrangThai(), ALLOWED_DEPT_STATUSES, "Trạng thái phòng ban", existing.getTrangThai()));
         }
         phongBanDAM.update(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_DEPARTMENT", "phong_ban:" + maPhongBan, SecurityUtils.getClientIp());
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_DEPARTMENT", "phong_ban:" + maPb, SecurityUtils.getClientIp());
         return existing;
     }
 
     @Transactional
     public void deleteDepartment(String maPhongBan) {
-        PhongBan existing = phongBanDAM.getById(maPhongBan)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng ban: " + maPhongBan));
-        if (phongBanDAM.isReferenced(maPhongBan)) {
+        String maPb = requireNonBlank(maPhongBan, "Mã phòng ban không được để trống");
+        PhongBan existing = phongBanDAM.getById(maPb)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng ban: " + maPb));
+        if (phongBanDAM.isReferenced(maPb)) {
             throw new ConflictException("Phòng ban đang được nhân viên hoặc chứng từ tham chiếu, không thể xóa vật lý (BR31)");
         }
         phongBanDAM.delete(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "DELETE_DEPARTMENT", "phong_ban:" + maPhongBan, SecurityUtils.getClientIp());
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "DELETE_DEPARTMENT", "phong_ban:" + maPb, SecurityUtils.getClientIp());
     }
 
     @Transactional(readOnly = true)
@@ -118,25 +127,29 @@ public class QuanTriService {
 
     @Transactional
     public NhanVien createEmployee(QuantriDtos.EmployeeRequest req) {
-        if (req.getMaNv() == null || req.getMaNv().isBlank()) {
+        String maNv = normalizeBlank(req.getMaNv());
+        if (maNv == null) {
             throw new BusinessException("Mã nhân viên không được để trống");
         }
-        String maNv = req.getMaNv().trim();
         if (nhanVienDAM.getById(maNv).isPresent()) {
             throw new ConflictException("Mã nhân viên đã tồn tại: " + maNv);
         }
-        validateEmployeeUniqueness(req.getCccd().trim(), req.getEmail().trim(), null);
-        validateDepartmentIfPresent(req.getMaPhongBan());
+        String cccd = req.getCccd().trim();
+        String email = req.getEmail().trim();
+        String maPhongBan = normalizeBlank(req.getMaPhongBan());
+        validateEmployeeUniqueness(cccd, email, null);
+        validateDepartmentIfPresent(maPhongBan);
+        String trangThai = validateAllowedStatus(req.getTrangThai(), ALLOWED_EMP_STATUSES, "Trạng thái nhân viên", "DANG_LAM_VIEC");
 
         NhanVien nv = new NhanVien(
                 maNv,
                 req.getHoTen().trim(),
-                req.getCccd().trim(),
-                req.getEmail().trim(),
+                cccd,
+                email,
                 req.getDienThoai().trim(),
-                req.getChucVu(),
-                req.getMaPhongBan(),
-                req.getTrangThai() != null && !req.getTrangThai().isBlank() ? req.getTrangThai() : "DANG_LAM_VIEC"
+                normalizeBlank(req.getChucVu()),
+                maPhongBan,
+                trangThai
         );
         nhanVienDAM.add(nv);
         auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "CREATE_EMPLOYEE", "nhan_vien:" + maNv, SecurityUtils.getClientIp());
@@ -145,22 +158,26 @@ public class QuanTriService {
 
     @Transactional
     public NhanVien updateEmployee(String maNv, QuantriDtos.EmployeeRequest req) {
-        NhanVien existing = nhanVienDAM.getById(maNv)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên: " + maNv));
-        validateEmployeeUniqueness(req.getCccd().trim(), req.getEmail().trim(), maNv);
-        validateDepartmentIfPresent(req.getMaPhongBan());
+        String empId = requireNonBlank(maNv, "Mã nhân viên không được để trống");
+        NhanVien existing = nhanVienDAM.getById(empId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhân viên: " + empId));
+        String cccd = req.getCccd().trim();
+        String email = req.getEmail().trim();
+        String maPhongBan = normalizeBlank(req.getMaPhongBan());
+        validateEmployeeUniqueness(cccd, email, empId);
+        validateDepartmentIfPresent(maPhongBan);
 
         existing.setHoTen(req.getHoTen().trim());
-        existing.setCccd(req.getCccd().trim());
-        existing.setEmail(req.getEmail().trim());
+        existing.setCccd(cccd);
+        existing.setEmail(email);
         existing.setDienThoai(req.getDienThoai().trim());
-        existing.setChucVu(req.getChucVu());
-        existing.setMaPhongBan(req.getMaPhongBan());
+        existing.setChucVu(normalizeBlank(req.getChucVu()));
+        existing.setMaPhongBan(maPhongBan);
         if (req.getTrangThai() != null && !req.getTrangThai().isBlank()) {
-            existing.setTrangThai(req.getTrangThai());
+            existing.setTrangThai(validateAllowedStatus(req.getTrangThai(), ALLOWED_EMP_STATUSES, "Trạng thái nhân viên", existing.getTrangThai()));
         }
         nhanVienDAM.update(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_EMPLOYEE", "nhan_vien:" + maNv, SecurityUtils.getClientIp());
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_EMPLOYEE", "nhan_vien:" + empId, SecurityUtils.getClientIp());
         return existing;
     }
 
@@ -194,11 +211,9 @@ public class QuanTriService {
         if (taiKhoanDAM.existsByMaNv(nv.getMaNv())) {
             throw new ConflictException("Nhân viên " + nv.getMaNv() + " đã có tài khoản hệ thống");
         }
-        validateRolesExist(req.getRoles());
+        List<String> normalizedRoles = normalizeAndValidateRoles(req.getRoles());
+        String rawPassword = resolvePasswordOrDefault(req.getMatKhau());
 
-        String rawPassword = (req.getMatKhau() != null && !req.getMatKhau().isBlank())
-                ? req.getMatKhau()
-                : DEFAULT_TEMP_PASSWORD;
         TaiKhoan tk = new TaiKhoan(
                 username,
                 passwordEncoder.encode(rawPassword),
@@ -208,12 +223,12 @@ public class QuanTriService {
                 TrangThaiTaiKhoan.HOAT_DONG
         );
         taiKhoanDAM.add(tk);
-        taiKhoanDAM.replaceRoles(username, req.getRoles());
+        taiKhoanDAM.replaceRoles(username, normalizedRoles);
 
         auditLogRecorder.record(
                 SecurityUtils.getCurrentUsername(),
                 "CREATE_ACCOUNT_RBAC",
-                "tai_khoan:" + username + " (" + nv.getMaNv() + ") -> " + String.join(",", req.getRoles()),
+                "tai_khoan:" + username + " (" + nv.getMaNv() + ") -> " + String.join(",", normalizedRoles),
                 SecurityUtils.getClientIp()
         );
         return getUserView(username);
@@ -221,51 +236,75 @@ public class QuanTriService {
 
     @Transactional
     public QuantriDtos.UserView updateUserRoles(String username, QuantriDtos.UpdateRolesRequest req) {
-        taiKhoanDAM.getById(username)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản: " + username));
-        validateRolesExist(req.getRoles());
-        taiKhoanDAM.replaceRoles(username, req.getRoles());
+        String targetUser = requireNonBlank(username, "Tên đăng nhập không được để trống");
+        taiKhoanDAM.getById(targetUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản: " + targetUser));
+        List<String> normalizedRoles = normalizeAndValidateRoles(req.getRoles());
+
+        List<String> currentRoles = taiKhoanDAM.findRolesByUsername(targetUser);
+        if (currentRoles.contains(ROLE_ADMIN) && !normalizedRoles.contains(ROLE_ADMIN)) {
+            if (targetUser.equals(SecurityUtils.getCurrentUsername())) {
+                throw new BusinessException("Không thể tự thu hồi vai trò ROLE_ADMIN của chính mình (BR02)");
+            }
+            if (taiKhoanDAM.countActiveUsersWithRoleExcluding(ROLE_ADMIN, targetUser) == 0) {
+                throw new BusinessException("Không thể thu hồi ROLE_ADMIN của tài khoản quản trị hoạt động cuối cùng (BR02)");
+            }
+        }
+
+        taiKhoanDAM.replaceRoles(targetUser, normalizedRoles);
         auditLogRecorder.record(
                 SecurityUtils.getCurrentUsername(),
                 "UPDATE_USER_ROLES",
-                "tai_khoan:" + username + " -> " + String.join(",", req.getRoles()),
+                "tai_khoan:" + targetUser + " -> " + String.join(",", normalizedRoles),
                 SecurityUtils.getClientIp()
         );
-        return getUserView(username);
+        return getUserView(targetUser);
     }
 
     @Transactional
     public QuantriDtos.UserView updateUserStatus(String username, QuantriDtos.UpdateStatusRequest req) {
-        taiKhoanDAM.getById(username)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản: " + username));
+        String targetUser = requireNonBlank(username, "Tên đăng nhập không được để trống");
+        taiKhoanDAM.getById(targetUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản: " + targetUser));
         TrangThaiTaiKhoan status;
         try {
             status = TrangThaiTaiKhoan.valueOf(req.getTrangThai().trim());
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("Trạng thái tài khoản không hợp lệ: " + req.getTrangThai());
         }
-        taiKhoanDAM.updateStatus(username, status);
+
+        if (status != TrangThaiTaiKhoan.HOAT_DONG) {
+            if (targetUser.equals(SecurityUtils.getCurrentUsername())) {
+                throw new BusinessException("Không thể tự khóa hoặc ngừng hoạt động tài khoản đang đăng nhập");
+            }
+            List<String> currentRoles = taiKhoanDAM.findRolesByUsername(targetUser);
+            if (currentRoles.contains(ROLE_ADMIN)
+                    && taiKhoanDAM.countActiveUsersWithRoleExcluding(ROLE_ADMIN, targetUser) == 0) {
+                throw new BusinessException("Không thể khóa hoặc ngừng hoạt động tài khoản ROLE_ADMIN cuối cùng (BR02)");
+            }
+        }
+
+        taiKhoanDAM.updateStatus(targetUser, status);
         auditLogRecorder.record(
                 SecurityUtils.getCurrentUsername(),
                 "UPDATE_USER_STATUS",
-                "tai_khoan:" + username + " -> " + status.name(),
+                "tai_khoan:" + targetUser + " -> " + status.name(),
                 SecurityUtils.getClientIp()
         );
-        return getUserView(username);
+        return getUserView(targetUser);
     }
 
     @Transactional
     public void resetPassword(String username, QuantriDtos.ResetPasswordRequest req) {
-        taiKhoanDAM.getById(username)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản: " + username));
-        String tempPwd = (req != null && req.getMatKhauMoi() != null && !req.getMatKhauMoi().isBlank())
-                ? req.getMatKhauMoi()
-                : DEFAULT_TEMP_PASSWORD;
-        taiKhoanDAM.updatePassword(username, passwordEncoder.encode(tempPwd), true);
+        String targetUser = requireNonBlank(username, "Tên đăng nhập không được để trống");
+        taiKhoanDAM.getById(targetUser)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản: " + targetUser));
+        String tempPwd = resolvePasswordOrDefault(req != null ? req.getMatKhauMoi() : null);
+        taiKhoanDAM.updatePassword(targetUser, passwordEncoder.encode(tempPwd), true);
         auditLogRecorder.record(
                 SecurityUtils.getCurrentUsername(),
                 "RESET_PASSWORD",
-                "tai_khoan:" + username,
+                "tai_khoan:" + targetUser,
                 SecurityUtils.getClientIp()
         );
     }
@@ -364,14 +403,54 @@ public class QuanTriService {
         }
     }
 
-    private void validateRolesExist(List<String> roles) {
+    private List<String> normalizeAndValidateRoles(List<String> roles) {
         if (roles == null || roles.isEmpty()) {
             throw new BusinessException("Danh sách vai trò không được rỗng");
         }
+        Set<String> deduped = new LinkedHashSet<>();
         for (String role : roles) {
-            if (vaiTroDAM.getById(role).isEmpty()) {
-                throw new ResourceNotFoundException("Vai trò không tồn tại: " + role);
+            if (role == null || role.isBlank()) {
+                throw new BusinessException("Mã vai trò không được để trống");
             }
+            String trimmed = role.trim();
+            if (vaiTroDAM.getById(trimmed).isEmpty()) {
+                throw new ResourceNotFoundException("Vai trò không tồn tại: " + trimmed);
+            }
+            deduped.add(trimmed);
         }
+        return new ArrayList<>(deduped);
+    }
+
+    private String resolvePasswordOrDefault(String rawPassword) {
+        if (rawPassword == null || rawPassword.isBlank()) {
+            return DEFAULT_TEMP_PASSWORD;
+        }
+        if (rawPassword.length() < MIN_PASSWORD_LENGTH) {
+            throw new BusinessException("Mật khẩu phải có ít nhất " + MIN_PASSWORD_LENGTH + " ký tự");
+        }
+        return rawPassword;
+    }
+
+    private String validateAllowedStatus(String raw, Set<String> allowed, String label, String fallback) {
+        String normalized = normalizeBlank(raw);
+        if (normalized == null) {
+            return fallback;
+        }
+        if (!allowed.contains(normalized)) {
+            throw new BusinessException(label + " không hợp lệ: " + raw);
+        }
+        return normalized;
+    }
+
+    private String requireNonBlank(String value, String message) {
+        String normalized = normalizeBlank(value);
+        if (normalized == null) {
+            throw new BusinessException(message);
+        }
+        return normalized;
+    }
+
+    private String normalizeBlank(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
     }
 }

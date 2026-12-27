@@ -26,6 +26,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
     private static final Set<String> ALLOWED_BEFORE_PASSWORD_CHANGE = Set.of(
+            "/api/v1/auth/login",
             "/api/v1/auth/change-password",
             "/api/v1/auth/me",
             "/api/v1/health"
@@ -70,7 +71,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
 
                 TaiKhoan tk = tkOpt.get();
-                String path = request.getRequestURI();
+                String path = request.getServletPath();
+                if (path == null || path.isEmpty()) {
+                    path = request.getRequestURI();
+                }
 
                 // BR40: Bắt buộc đổi mật khẩu lần đầu trước khi truy cập các API nghiệp vụ
                 if (tk.isBatBuocDoiMk()
@@ -84,8 +88,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
 
+                // Nạp vai trò & quyền mới nhất từ CSDL để thu hồi quyền có hiệu lực ngay (BR02)
+                var liveRoles = taiKhoanDAM.findRolesByUsername(tk.getTenDangNhap());
+                var livePermissions = taiKhoanDAM.findPermissionsByUsername(tk.getTenDangNhap());
+
                 WmsUserPrincipal principal = new WmsUserPrincipal(
-                        tokenPrincipal.getTenDangNhap(),
+                        tk.getTenDangNhap(),
                         "",
                         tokenPrincipal.getMaNv(),
                         tokenPrincipal.getHoTen(),
@@ -93,8 +101,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         tk.isBatBuocDoiMk(),
                         true,
                         true,
-                        tokenPrincipal.getRoles(),
-                        tokenPrincipal.getPermissions()
+                        liveRoles,
+                        livePermissions
                 );
                 UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                         principal,

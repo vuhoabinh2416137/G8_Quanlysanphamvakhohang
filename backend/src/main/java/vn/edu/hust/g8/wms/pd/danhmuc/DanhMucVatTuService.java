@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.g8.wms.dm.dam.DanhMucDAM;
 import vn.edu.hust.g8.wms.dm.dam.KhoDAM;
+import vn.edu.hust.g8.wms.dm.dam.NhanVienDAM;
 import vn.edu.hust.g8.wms.dm.dam.PhongBanDAM;
 import vn.edu.hust.g8.wms.dm.dam.TonKhoDAM;
 import vn.edu.hust.g8.wms.dm.dam.VatTuDAM;
@@ -31,6 +32,7 @@ public class DanhMucVatTuService {
     private final ViTriKhoDAM viTriKhoDAM;
     private final TonKhoDAM tonKhoDAM;
     private final PhongBanDAM phongBanDAM;
+    private final NhanVienDAM nhanVienDAM;
     private final AuditLogRecorder auditLogRecorder;
 
     public DanhMucVatTuService(
@@ -40,6 +42,7 @@ public class DanhMucVatTuService {
             ViTriKhoDAM viTriKhoDAM,
             TonKhoDAM tonKhoDAM,
             PhongBanDAM phongBanDAM,
+            NhanVienDAM nhanVienDAM,
             AuditLogRecorder auditLogRecorder
     ) {
         this.danhMucDAM = danhMucDAM;
@@ -48,6 +51,7 @@ public class DanhMucVatTuService {
         this.viTriKhoDAM = viTriKhoDAM;
         this.tonKhoDAM = tonKhoDAM;
         this.phongBanDAM = phongBanDAM;
+        this.nhanVienDAM = nhanVienDAM;
         this.auditLogRecorder = auditLogRecorder;
     }
 
@@ -63,10 +67,10 @@ public class DanhMucVatTuService {
 
     @Transactional
     public DanhMuc createCategory(DanhMucDtos.CategoryRequest req) {
-        if (req.getMaDanhMuc() == null || req.getMaDanhMuc().isBlank()) {
+        String maDm = normalizeBlank(req.getMaDanhMuc());
+        if (maDm == null) {
             throw new BusinessException("Mã danh mục không được để trống");
         }
-        String maDm = req.getMaDanhMuc().trim();
         if (danhMucDAM.getById(maDm).isPresent()) {
             throw new ConflictException("Mã danh mục đã tồn tại: " + maDm);
         }
@@ -77,13 +81,14 @@ public class DanhMucVatTuService {
             }
             danhMucDAM.getById(parentId)
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục cha: " + parentId));
+            validateParentHasNoItems(parentId);
         }
 
         if (danhMucDAM.existsByNameAndParent(req.getTenDanhMuc(), parentId, null)) {
             throw new ConflictException("Tên danh mục đã tồn tại trong cùng cấp phân loại (BR10)");
         }
 
-        DanhMuc dm = new DanhMuc(maDm, req.getTenDanhMuc().trim(), req.getMoTa(), parentId);
+        DanhMuc dm = new DanhMuc(maDm, req.getTenDanhMuc().trim(), normalizeBlank(req.getMoTa()), parentId);
         danhMucDAM.add(dm);
         auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "CREATE_CATEGORY", "danh_muc:" + maDm, SecurityUtils.getClientIp());
         return danhMucDAM.getById(maDm).orElse(dm);
@@ -91,7 +96,12 @@ public class DanhMucVatTuService {
 
     @Transactional
     public DanhMuc updateCategory(String pathId, DanhMucDtos.CategoryRequest req) {
-        String maDm = normalizeBlank(pathId) != null ? pathId.trim() : normalizeBlank(req.getMaDanhMuc());
+        String normalizedPath = normalizeBlank(pathId);
+        String normalizedBodyId = normalizeBlank(req.getMaDanhMuc());
+        if (normalizedPath != null && normalizedBodyId != null && !normalizedPath.equals(normalizedBodyId)) {
+            throw new BusinessException("Mã danh mục trong đường dẫn và nội dung yêu cầu không khớp");
+        }
+        String maDm = normalizedPath != null ? normalizedPath : normalizedBodyId;
         if (maDm == null) {
             throw new BusinessException("Mã danh mục không được để trống");
         }
@@ -106,6 +116,7 @@ public class DanhMucVatTuService {
             danhMucDAM.getById(parentId)
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục cha: " + parentId));
             validateNoCategoryCycle(maDm, parentId);
+            validateParentHasNoItems(parentId);
         }
 
         if (danhMucDAM.existsByNameAndParent(req.getTenDanhMuc(), parentId, maDm)) {
@@ -113,7 +124,7 @@ public class DanhMucVatTuService {
         }
 
         existing.setTenDanhMuc(req.getTenDanhMuc().trim());
-        existing.setMoTa(req.getMoTa());
+        existing.setMoTa(normalizeBlank(req.getMoTa()));
         existing.setMaDanhMucCha(parentId);
         danhMucDAM.update(existing);
         auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_CATEGORY", "danh_muc:" + maDm, SecurityUtils.getClientIp());
@@ -122,16 +133,17 @@ public class DanhMucVatTuService {
 
     @Transactional
     public void deleteCategory(String maDanhMuc) {
-        DanhMuc existing = danhMucDAM.getById(maDanhMuc)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục: " + maDanhMuc));
-        if (danhMucDAM.hasChildCategories(maDanhMuc)) {
+        String maDm = requireNonBlank(maDanhMuc, "Mã danh mục không được để trống");
+        DanhMuc existing = danhMucDAM.getById(maDm)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục: " + maDm));
+        if (danhMucDAM.hasChildCategories(maDm)) {
             throw new ConflictException("Không thể xóa danh mục đang chứa danh mục con (BR12)");
         }
-        if (danhMucDAM.hasItems(maDanhMuc)) {
+        if (danhMucDAM.hasItems(maDm)) {
             throw new ConflictException("Không thể xóa danh mục đang có vật tư trực thuộc (BR12)");
         }
         danhMucDAM.delete(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "DELETE_CATEGORY", "danh_muc:" + maDanhMuc, SecurityUtils.getClientIp());
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "DELETE_CATEGORY", "danh_muc:" + maDm, SecurityUtils.getClientIp());
     }
 
     @Transactional(readOnly = true)
@@ -141,9 +153,10 @@ public class DanhMucVatTuService {
 
     @Transactional(readOnly = true)
     public DanhMucDtos.ItemDetailResponse getItem(String maVt) {
-        VatTu vt = vatTuDAM.getById(maVt)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + maVt));
-        List<TonKho> stocks = tonKhoDAM.findStocks(null, maVt, false);
+        String itemCode = requireNonBlank(maVt, "Mã vật tư không được để trống");
+        VatTu vt = vatTuDAM.getById(itemCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + itemCode));
+        List<TonKho> stocks = tonKhoDAM.findStocks(null, itemCode, false);
 
         DanhMucDtos.ItemDetailResponse resp = new DanhMucDtos.ItemDetailResponse();
         resp.setMaVt(vt.getMaVt());
@@ -160,23 +173,27 @@ public class DanhMucVatTuService {
 
     @Transactional
     public VatTu createItem(DanhMucDtos.ItemRequest req) {
-        if (req.getMaVt() == null || req.getMaVt().isBlank()) {
+        String maVt = normalizeBlank(req.getMaVt());
+        if (maVt == null) {
             throw new BusinessException("Mã vật tư không được để trống");
         }
-        String maVt = req.getMaVt().trim();
         if (vatTuDAM.getById(maVt).isPresent()) {
             throw new ConflictException("Mã vật tư đã tồn tại: " + maVt + " (BR04)");
         }
-        validateLeafCategory(req.getMaDanhMuc().trim());
+        String maDanhMuc = req.getMaDanhMuc().trim();
+        validateLeafCategory(maDanhMuc);
 
         TrangThaiVT status = parseTrangThaiVt(req.getTrangThai(), TrangThaiVT.DANG_SU_DUNG);
+        if (status == TrangThaiVT.TAM_KHOA_KIEM_KE) {
+            throw new BusinessException("Không được tạo mới vật tư ở trạng thái TAM_KHOA_KIEM_KE");
+        }
         VatTu vt = new VatTu(
                 maVt,
                 req.getTenVt().trim(),
                 req.getDonViTinh().trim(),
-                req.getQuyCach(),
-                req.getHinhAnhUrl(),
-                req.getMaDanhMuc().trim(),
+                normalizeBlank(req.getQuyCach()),
+                normalizeBlank(req.getHinhAnhUrl()),
+                maDanhMuc,
                 status
         );
         vatTuDAM.add(vt);
@@ -186,43 +203,41 @@ public class DanhMucVatTuService {
 
     @Transactional
     public VatTu updateItem(String maVt, DanhMucDtos.ItemRequest req) {
-        VatTu existing = vatTuDAM.getById(maVt)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + maVt));
-        validateLeafCategory(req.getMaDanhMuc().trim());
+        String itemCode = requireNonBlank(maVt, "Mã vật tư không được để trống");
+        String bodyCode = normalizeBlank(req.getMaVt());
+        if (bodyCode != null && !bodyCode.equals(itemCode)) {
+            throw new BusinessException("Không được phép thay đổi mã vật tư sau khi đã tạo (BR07)");
+        }
+        VatTu existing = vatTuDAM.getById(itemCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + itemCode));
+        String maDanhMuc = req.getMaDanhMuc().trim();
+        validateLeafCategory(maDanhMuc);
 
         existing.setTenVt(req.getTenVt().trim());
         existing.setDonViTinh(req.getDonViTinh().trim());
-        existing.setQuyCach(req.getQuyCach());
-        existing.setHinhAnhUrl(req.getHinhAnhUrl());
-        existing.setMaDanhMuc(req.getMaDanhMuc().trim());
+        existing.setQuyCach(normalizeBlank(req.getQuyCach()));
+        existing.setHinhAnhUrl(normalizeBlank(req.getHinhAnhUrl()));
+        existing.setMaDanhMuc(maDanhMuc);
         if (req.getTrangThai() != null && !req.getTrangThai().isBlank()) {
-            existing.setTrangThai(parseTrangThaiVt(req.getTrangThai(), existing.getTrangThai()));
+            TrangThaiVT nextStatus = parseTrangThaiVt(req.getTrangThai(), existing.getTrangThai());
+            validateItemStatusTransition(itemCode, existing.getTrangThai(), nextStatus);
+            existing.setTrangThai(nextStatus);
         }
         vatTuDAM.update(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_ITEM", "vat_tu:" + maVt, SecurityUtils.getClientIp());
-        return vatTuDAM.getById(maVt).orElse(existing);
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_ITEM", "vat_tu:" + itemCode, SecurityUtils.getClientIp());
+        return vatTuDAM.getById(itemCode).orElse(existing);
     }
 
     @Transactional
     public VatTu updateItemStatus(String maVt, DanhMucDtos.ItemStatusRequest req) {
-        VatTu existing = vatTuDAM.getById(maVt)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + maVt));
+        String itemCode = requireNonBlank(maVt, "Mã vật tư không được để trống");
+        VatTu existing = vatTuDAM.getById(itemCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + itemCode));
         TrangThaiVT nextStatus = parseTrangThaiVt(req.getTrangThai(), null);
-        if (nextStatus == TrangThaiVT.TAM_KHOA_KIEM_KE) {
-            throw new BusinessException("Không được đặt thủ công trạng thái TAM_KHOA_KIEM_KE; trạng thái này do phiên kiểm kê quản lý");
-        }
-        // BR09 / UC02 Alt A1: chỉ ngừng sử dụng khi tổng tồn kho = 0
-        if (nextStatus == TrangThaiVT.NGUNG_SU_DUNG && existing.getTrangThai() != TrangThaiVT.NGUNG_SU_DUNG) {
-            int totalStock = tonKhoDAM.sumTotalStockByVatTu(maVt);
-            if (totalStock > 0) {
-                throw new BusinessException(
-                        "Chỉ được chuyển vật tư sang NGUNG_SU_DUNG khi tồn kho = 0 (hiện còn " + totalStock + ") (BR09)"
-                );
-            }
-        }
-        vatTuDAM.updateStatus(maVt, nextStatus);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_ITEM_STATUS", "vat_tu:" + maVt + " -> " + nextStatus.name() + " (BR09)", SecurityUtils.getClientIp());
-        return vatTuDAM.getById(maVt).orElseThrow();
+        validateItemStatusTransition(itemCode, existing.getTrangThai(), nextStatus);
+        vatTuDAM.updateStatus(itemCode, nextStatus);
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_ITEM_STATUS", "vat_tu:" + itemCode + " -> " + nextStatus.name() + " (BR09)", SecurityUtils.getClientIp());
+        return vatTuDAM.getById(itemCode).orElseThrow();
     }
 
     @Transactional(readOnly = true)
@@ -243,12 +258,14 @@ public class DanhMucVatTuService {
         if (khoDAM.getById(maKho).isPresent()) {
             throw new ConflictException("Mã kho đã tồn tại: " + maKho);
         }
+        String maQuanLy = normalizeBlank(req.getMaQuanLy());
+        validateManagerIfPresent(maQuanLy);
         Kho kho = new Kho(
                 maKho,
                 req.getTenKho().trim(),
                 req.getDiaChi().trim(),
                 normalizeBlank(req.getSoDienThoai()),
-                normalizeBlank(req.getMaQuanLy())
+                maQuanLy
         );
         khoDAM.add(kho);
         auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "CREATE_WAREHOUSE", "kho:" + maKho, SecurityUtils.getClientIp());
@@ -258,84 +275,97 @@ public class DanhMucVatTuService {
 
     @Transactional
     public Kho updateWarehouse(String maKho, DanhMucDtos.WarehouseRequest req) {
-        Kho existing = khoDAM.getById(maKho)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + maKho));
+        String warehouseCode = requireNonBlank(maKho, "Mã kho không được để trống");
+        Kho existing = khoDAM.getById(warehouseCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + warehouseCode));
+        String maQuanLy = normalizeBlank(req.getMaQuanLy());
+        validateManagerIfPresent(maQuanLy);
         existing.setTenKho(req.getTenKho().trim());
         existing.setDiaChi(req.getDiaChi().trim());
         existing.setSoDienThoai(normalizeBlank(req.getSoDienThoai()));
-        existing.setMaQuanLy(normalizeBlank(req.getMaQuanLy()));
+        existing.setMaQuanLy(maQuanLy);
         khoDAM.update(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_WAREHOUSE", "kho:" + maKho, SecurityUtils.getClientIp());
-        existing.setLocations(viTriKhoDAM.findByKho(maKho));
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_WAREHOUSE", "kho:" + warehouseCode, SecurityUtils.getClientIp());
+        existing.setLocations(viTriKhoDAM.findByKho(warehouseCode));
         return existing;
     }
 
     @Transactional
     public void deleteWarehouse(String maKho) {
-        Kho existing = khoDAM.getById(maKho)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + maKho));
-        if (khoDAM.isReferenced(maKho)) {
-            throw new ConflictException("Kho " + maKho + " đang có dữ liệu tồn kho, vị trí hoặc chứng từ tham chiếu, không thể xóa");
+        String warehouseCode = requireNonBlank(maKho, "Mã kho không được để trống");
+        Kho existing = khoDAM.getById(warehouseCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + warehouseCode));
+        if (khoDAM.isReferenced(warehouseCode)) {
+            throw new ConflictException("Kho " + warehouseCode + " đang có dữ liệu tồn kho, vị trí hoặc chứng từ tham chiếu, không thể xóa");
         }
         khoDAM.delete(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "DELETE_WAREHOUSE", "kho:" + maKho, SecurityUtils.getClientIp());
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "DELETE_WAREHOUSE", "kho:" + warehouseCode, SecurityUtils.getClientIp());
     }
 
     @Transactional
     public ViTriKho createLocation(String maKho, DanhMucDtos.LocationRequest req) {
-        khoDAM.getById(maKho)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + maKho));
+        String warehouseCode = requireNonBlank(maKho, "Mã kho không được để trống");
+        khoDAM.getById(warehouseCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + warehouseCode));
         String maViTri = req.getMaViTri().trim();
         if (viTriKhoDAM.getById(maViTri).isPresent()) {
             throw new ConflictException("Mã vị trí đã tồn tại: " + maViTri);
         }
-        if (viTriKhoDAM.existsUnique4Cap(maKho, req.getDayKe().trim(), req.getKe().trim(), req.getTang().trim(), req.getOKe().trim())) {
-            throw new ConflictException("Vị trí 4 cấp đã tồn tại trong kho " + maKho);
+        if (viTriKhoDAM.existsUnique4Cap(warehouseCode, req.getDayKe().trim(), req.getKe().trim(), req.getTang().trim(), req.getOKe().trim())) {
+            throw new ConflictException("Vị trí 4 cấp đã tồn tại trong kho " + warehouseCode);
         }
         ViTriKho vtKho = new ViTriKho(
                 maViTri,
-                maKho,
+                warehouseCode,
                 req.getDayKe().trim(),
                 req.getKe().trim(),
                 req.getTang().trim(),
                 req.getOKe().trim()
         );
         viTriKhoDAM.add(vtKho);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "CREATE_LOCATION", "vi_tri_kho:" + maKho + "/" + maViTri, SecurityUtils.getClientIp());
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "CREATE_LOCATION", "vi_tri_kho:" + warehouseCode + "/" + maViTri, SecurityUtils.getClientIp());
         return vtKho;
     }
 
     @Transactional
     public ViTriKho updateLocation(String maKho, String maViTri, DanhMucDtos.LocationRequest req) {
-        ViTriKho existing = viTriKhoDAM.getById(maViTri)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí: " + maViTri));
-        if (!existing.getMaKho().equals(maKho)) {
-            throw new BusinessException("Vị trí " + maViTri + " không thuộc kho " + maKho);
+        String warehouseCode = requireNonBlank(maKho, "Mã kho không được để trống");
+        String locCode = requireNonBlank(maViTri, "Mã vị trí không được để trống");
+        String bodyLocCode = normalizeBlank(req.getMaViTri());
+        if (bodyLocCode != null && !bodyLocCode.equals(locCode)) {
+            throw new BusinessException("Mã vị trí trong đường dẫn và nội dung yêu cầu không khớp");
         }
-        if (viTriKhoDAM.existsUnique4CapExcluding(maKho, req.getDayKe().trim(), req.getKe().trim(), req.getTang().trim(), req.getOKe().trim(), maViTri)) {
-            throw new ConflictException("Vị trí 4 cấp đã tồn tại trong kho " + maKho);
+        ViTriKho existing = viTriKhoDAM.getById(locCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí: " + locCode));
+        if (!existing.getMaKho().equals(warehouseCode)) {
+            throw new BusinessException("Vị trí " + locCode + " không thuộc kho " + warehouseCode);
+        }
+        if (viTriKhoDAM.existsUnique4CapExcluding(warehouseCode, req.getDayKe().trim(), req.getKe().trim(), req.getTang().trim(), req.getOKe().trim(), locCode)) {
+            throw new ConflictException("Vị trí 4 cấp đã tồn tại trong kho " + warehouseCode);
         }
         existing.setDayKe(req.getDayKe().trim());
         existing.setKe(req.getKe().trim());
         existing.setTang(req.getTang().trim());
         existing.setOKe(req.getOKe().trim());
         viTriKhoDAM.update(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_LOCATION", "vi_tri_kho:" + maKho + "/" + maViTri, SecurityUtils.getClientIp());
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "UPDATE_LOCATION", "vi_tri_kho:" + warehouseCode + "/" + locCode, SecurityUtils.getClientIp());
         return existing;
     }
 
     @Transactional
     public void deleteLocation(String maKho, String maViTri) {
-        ViTriKho existing = viTriKhoDAM.getById(maViTri)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí: " + maViTri));
-        if (!existing.getMaKho().equals(maKho)) {
-            throw new BusinessException("Vị trí " + maViTri + " không thuộc kho " + maKho);
+        String warehouseCode = requireNonBlank(maKho, "Mã kho không được để trống");
+        String locCode = requireNonBlank(maViTri, "Mã vị trí không được để trống");
+        ViTriKho existing = viTriKhoDAM.getById(locCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vị trí: " + locCode));
+        if (!existing.getMaKho().equals(warehouseCode)) {
+            throw new BusinessException("Vị trí " + locCode + " không thuộc kho " + warehouseCode);
         }
-        if (viTriKhoDAM.isReferenced(maViTri)) {
-            throw new ConflictException("Vị trí " + maViTri + " đang được chứng từ nhập/xuất tham chiếu, không thể xóa");
+        if (viTriKhoDAM.isReferenced(locCode)) {
+            throw new ConflictException("Vị trí " + locCode + " đang được chứng từ nhập/xuất tham chiếu, không thể xóa");
         }
         viTriKhoDAM.delete(existing);
-        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "DELETE_LOCATION", "vi_tri_kho:" + maKho + "/" + maViTri, SecurityUtils.getClientIp());
+        auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "DELETE_LOCATION", "vi_tri_kho:" + warehouseCode + "/" + locCode, SecurityUtils.getClientIp());
     }
 
     @Transactional(readOnly = true)
@@ -350,17 +380,19 @@ public class DanhMucVatTuService {
         if (min < 0 || min >= max) {
             throw new BusinessException("Ngưỡng tồn kho phải thỏa mãn 0 <= ngưỡng tối thiểu < ngưỡng tối đa (BR06/INV-04)");
         }
-        khoDAM.getById(req.getMaKho())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + req.getMaKho()));
-        vatTuDAM.getById(req.getMaVt())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + req.getMaVt()));
+        String maKho = req.getMaKho().trim();
+        String maVt = req.getMaVt().trim();
+        khoDAM.getById(maKho)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + maKho));
+        vatTuDAM.getById(maVt)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + maVt));
 
-        if (tonKhoDAM.findByKhoAndVt(req.getMaKho(), req.getMaVt()).isPresent()) {
-            tonKhoDAM.updateThresholds(req.getMaKho(), req.getMaVt(), min, max);
+        if (tonKhoDAM.findByKhoAndVt(maKho, maVt).isPresent()) {
+            tonKhoDAM.updateThresholds(maKho, maVt, min, max);
         } else {
             TonKho created = new TonKho();
-            created.setMaKho(req.getMaKho());
-            created.setMaVt(req.getMaVt());
+            created.setMaKho(maKho);
+            created.setMaVt(maVt);
             created.setSoLuongThucTe(0);
             created.setSoLuongDaGiuCho(0);
             created.setNguongToiThieu(min);
@@ -371,10 +403,10 @@ public class DanhMucVatTuService {
         auditLogRecorder.record(
                 SecurityUtils.getCurrentUsername(),
                 "UPDATE_STOCK_THRESHOLDS",
-                req.getMaKho() + "/" + req.getMaVt() + " [" + min + "," + max + "]",
+                maKho + "/" + maVt + " [" + min + "," + max + "]",
                 SecurityUtils.getClientIp()
         );
-        return tonKhoDAM.findByKhoAndVt(req.getMaKho(), req.getMaVt()).orElseThrow();
+        return tonKhoDAM.findByKhoAndVt(maKho, maVt).orElseThrow();
     }
 
     private void validateNoCategoryCycle(String targetId, String candidateParentId) {
@@ -395,11 +427,38 @@ public class DanhMucVatTuService {
         }
     }
 
+    private void validateParentHasNoItems(String parentId) {
+        if (danhMucDAM.hasItems(parentId)) {
+            throw new ConflictException("Không thể tạo hoặc chuyển danh mục con vào danh mục đang có vật tư trực thuộc (BR05)");
+        }
+    }
+
     private void validateLeafCategory(String maDanhMuc) {
         danhMucDAM.getById(maDanhMuc)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục: " + maDanhMuc));
         if (danhMucDAM.hasChildCategories(maDanhMuc)) {
             throw new BusinessException("Vật tư chỉ được gắn vào danh mục lá không có danh mục con (BR05)");
+        }
+    }
+
+    private void validateItemStatusTransition(String maVt, TrangThaiVT currentStatus, TrangThaiVT nextStatus) {
+        if (nextStatus == TrangThaiVT.TAM_KHOA_KIEM_KE && currentStatus != TrangThaiVT.TAM_KHOA_KIEM_KE) {
+            throw new BusinessException("Không được đặt thủ công trạng thái TAM_KHOA_KIEM_KE; trạng thái này do phiên kiểm kê quản lý");
+        }
+        // BR09 / UC02 Alt A1: chỉ ngừng sử dụng khi tổng tồn kho = 0
+        if (nextStatus == TrangThaiVT.NGUNG_SU_DUNG && currentStatus != TrangThaiVT.NGUNG_SU_DUNG) {
+            int totalStock = tonKhoDAM.sumTotalStockByVatTu(maVt);
+            if (totalStock > 0) {
+                throw new BusinessException(
+                        "Chỉ được chuyển vật tư sang NGUNG_SU_DUNG khi tồn kho = 0 (hiện còn " + totalStock + ") (BR09)"
+                );
+            }
+        }
+    }
+
+    private void validateManagerIfPresent(String maQuanLy) {
+        if (maQuanLy != null && nhanVienDAM.getById(maQuanLy).isEmpty()) {
+            throw new ResourceNotFoundException("Không tìm thấy nhân viên quản lý kho: " + maQuanLy);
         }
     }
 
@@ -415,6 +474,14 @@ public class DanhMucVatTuService {
         } catch (IllegalArgumentException ex) {
             throw new BusinessException("Trạng thái vật tư không hợp lệ: " + raw);
         }
+    }
+
+    private String requireNonBlank(String value, String message) {
+        String normalized = normalizeBlank(value);
+        if (normalized == null) {
+            throw new BusinessException(message);
+        }
+        return normalized;
     }
 
     private String normalizeBlank(String s) {

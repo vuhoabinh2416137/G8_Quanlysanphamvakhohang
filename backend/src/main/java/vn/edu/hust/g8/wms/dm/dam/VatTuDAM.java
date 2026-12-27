@@ -49,8 +49,12 @@ public class VatTuDAM extends AbstractDAM<VatTu, String> {
         }
         sql.append("WHERE 1=1");
         if (q != null && !q.isBlank()) {
-            String pattern = "%" + q.trim().toLowerCase() + "%";
-            sql.append(" AND (LOWER(vt.ma_vt) LIKE ? OR LOWER(vt.ten_vt) LIKE ?)");
+            String escaped = q.trim().toLowerCase()
+                    .replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_");
+            String pattern = "%" + escaped + "%";
+            sql.append(" AND (LOWER(vt.ma_vt) LIKE ? ESCAPE '\\' OR LOWER(vt.ten_vt) LIKE ? ESCAPE '\\')");
             params.add(pattern);
             params.add(pattern);
         }

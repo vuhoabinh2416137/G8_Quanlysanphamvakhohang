@@ -22,7 +22,11 @@ public class JwtService {
     private final long expirationMs;
 
     public JwtService(WmsProperties properties) {
-        byte[] keyBytes = properties.getJwt().getSecret().getBytes(StandardCharsets.UTF_8);
+        String rawSecret = properties.getJwt().getSecret();
+        if (rawSecret == null || rawSecret.isBlank()) {
+            throw new IllegalStateException("Khóa ký JWT không được để trống");
+        }
+        byte[] keyBytes = rawSecret.getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length < 32) {
             try {
                 keyBytes = MessageDigest.getInstance("SHA-256").digest(keyBytes);
@@ -63,7 +67,10 @@ public class JwtService {
     public boolean isTokenValid(String token) {
         try {
             Claims claims = parseClaims(token);
-            return claims.getExpiration() != null && claims.getExpiration().after(new Date());
+            String subject = claims.getSubject();
+            return subject != null && !subject.isBlank()
+                    && claims.getExpiration() != null
+                    && claims.getExpiration().after(new Date());
         } catch (JwtException | IllegalArgumentException ex) {
             return false;
         }

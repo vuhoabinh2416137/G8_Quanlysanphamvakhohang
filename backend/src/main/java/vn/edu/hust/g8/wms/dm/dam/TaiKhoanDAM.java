@@ -75,6 +75,24 @@ public class TaiKhoanDAM extends AbstractDAM<TaiKhoan, String> {
         return countQuery("SELECT COUNT(*) FROM tai_khoan WHERE ma_nv = ?", maNv) > 0;
     }
 
+    public int countActiveUsersWithRoleExcluding(String maVaiTro, String excludeUsername) {
+        if (excludeUsername == null || excludeUsername.isBlank()) {
+            return queryInt(
+                    "SELECT COUNT(DISTINCT tk.ten_dang_nhap) FROM tai_khoan tk " +
+                            "JOIN tai_khoan_vai_tro tkvt ON tkvt.ten_dang_nhap = tk.ten_dang_nhap " +
+                            "WHERE tkvt.ma_vai_tro = ? AND tk.trang_thai = 'HOAT_DONG'",
+                    maVaiTro
+            );
+        }
+        return queryInt(
+                "SELECT COUNT(DISTINCT tk.ten_dang_nhap) FROM tai_khoan tk " +
+                        "JOIN tai_khoan_vai_tro tkvt ON tkvt.ten_dang_nhap = tk.ten_dang_nhap " +
+                        "WHERE tkvt.ma_vai_tro = ? AND tk.trang_thai = 'HOAT_DONG' AND tk.ten_dang_nhap <> ?",
+                maVaiTro,
+                excludeUsername
+        );
+    }
+
     public void updateLoginFailure(String tenDangNhap, int soLanSai, TrangThaiTaiKhoan trangThai) {
         executeUpdate(
                 "UPDATE tai_khoan SET so_lan_sai = ?, trang_thai = ? WHERE ten_dang_nhap = ?",

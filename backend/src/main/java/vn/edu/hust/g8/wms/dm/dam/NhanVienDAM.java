@@ -64,11 +64,11 @@ public class NhanVienDAM extends AbstractDAM<NhanVien, String> {
     }
 
     public boolean existsByCccd(String cccd, String excludeMaNv) {
-        return existsByField("cccd", cccd, excludeMaNv);
+        return existsByField("cccd", cccd != null ? cccd.trim() : null, excludeMaNv, false);
     }
 
     public boolean existsByEmail(String email, String excludeMaNv) {
-        return existsByField("email", email, excludeMaNv);
+        return existsByField("email", email != null ? email.trim().toLowerCase() : null, excludeMaNv, true);
     }
 
     public List<String> findEmailsByRole(String maVaiTro) {
@@ -82,13 +82,14 @@ public class NhanVienDAM extends AbstractDAM<NhanVien, String> {
         );
     }
 
-    private boolean existsByField(String column, String value, String excludeMaNv) {
+    private boolean existsByField(String column, String value, String excludeMaNv, boolean caseInsensitive) {
         if (value == null || value.isBlank()) {
             return false;
         }
+        String lhs = caseInsensitive ? "LOWER(TRIM(" + column + "))" : "TRIM(" + column + ")";
         String sql = excludeMaNv == null
-                ? "SELECT COUNT(*) FROM nhan_vien WHERE " + column + " = ?"
-                : "SELECT COUNT(*) FROM nhan_vien WHERE " + column + " = ? AND ma_nv <> ?";
+                ? "SELECT COUNT(*) FROM nhan_vien WHERE " + lhs + " = ?"
+                : "SELECT COUNT(*) FROM nhan_vien WHERE " + lhs + " = ? AND ma_nv <> ?";
         Connection conn = getConnection();
         PreparedStatement stmt = null;
         ResultSet rs = null;
