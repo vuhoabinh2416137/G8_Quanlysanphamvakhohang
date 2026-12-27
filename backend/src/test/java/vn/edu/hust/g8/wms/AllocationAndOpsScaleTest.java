@@ -77,11 +77,20 @@ class AllocationAndOpsScaleTest {
     }
 
     private String deptStaffHcToken() {
-        return tokenFor("admin", "NV001", "PB-HC", "ROLE_DEPT_STAFF",
+        Integer nvCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM nhan_vien WHERE ma_nv = 'NV-HC01'", Integer.class);
+        if (nvCount != null && nvCount == 0) {
+            jdbcTemplate.update(
+                    "INSERT INTO nhan_vien (ma_nv, ho_ten, cccd, email, dien_thoai, chuc_vu, ma_phong_ban, trang_thai) " +
+                            "VALUES ('NV-HC01', 'NV Hành chính', '001099000904', 'nvhc01@organization.vn', '0911990904', 'Chuyên viên', 'PB-HC', 'DANG_LAM_VIEC')"
+            );
+        }
+        ensureAccountExists("nv.hc01", "NV-HC01", "ROLE_DEPT_STAFF");
+        return tokenFor("nv.hc01", "NV-HC01", "PB-HC", "ROLE_DEPT_STAFF",
                 List.of("PERM_REQUEST_CREATE", "PERM_REQUEST_TRACK"));
     }
 
-    private void ensureAccountExists(String username, String maNv) {
+    private void ensureAccountExists(String username, String maNv, String role) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM tai_khoan WHERE ten_dang_nhap = ?", Integer.class, username);
         if (count != null && count == 0) {
@@ -89,6 +98,15 @@ class AllocationAndOpsScaleTest {
                     "INSERT INTO tai_khoan (ten_dang_nhap, mat_khau_hash, ma_nv, so_lan_sai, bat_buoc_doi_mk, trang_thai) " +
                             "VALUES (?, '$2a$10$Vet6mEJ6hRjANoLh9vrLbegKMJUOKIqU5Vk0gg8OVH8Huuj39tdja', ?, 0, FALSE, 'HOAT_DONG')",
                     username, maNv
+            );
+        }
+        Integer roleCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM tai_khoan_vai_tro WHERE ten_dang_nhap = ? AND ma_vai_tro = ?",
+                Integer.class, username, role);
+        if (roleCount != null && roleCount == 0) {
+            jdbcTemplate.update(
+                    "INSERT INTO tai_khoan_vai_tro (ten_dang_nhap, ma_vai_tro) VALUES (?, ?)",
+                    username, role
             );
         }
     }
@@ -163,7 +181,7 @@ class AllocationAndOpsScaleTest {
                 "INSERT INTO nhan_vien (ma_nv, ho_ten, cccd, email, dien_thoai, chuc_vu, ma_phong_ban, trang_thai) " +
                         "VALUES ('NV-Q01', 'NV Hạn Mức', '001099000901', 'nvq01@organization.vn', '0911990901', 'Chuyên viên', 'PB-QUOTA-01', 'DANG_LAM_VIEC')"
         );
-        ensureAccountExists("nv.quota01", "NV-Q01");
+        ensureAccountExists("nv.quota01", "NV-Q01", "ROLE_DEPT_STAFF");
         String quotaDeptToken = tokenFor("nv.quota01", "NV-Q01", "PB-QUOTA-01", "ROLE_DEPT_STAFF",
                 List.of("PERM_REQUEST_CREATE", "PERM_REQUEST_TRACK"));
         String tomorrow = LocalDate.now().plusDays(1).toString();
@@ -227,7 +245,7 @@ class AllocationAndOpsScaleTest {
                 "INSERT INTO nhan_vien (ma_nv, ho_ten, cccd, email, dien_thoai, chuc_vu, ma_phong_ban, trang_thai) " +
                         "VALUES ('NV-IN01', 'NV Ngừng', '001099000902', 'nvin01@organization.vn', '0911990902', 'Chuyên viên', 'PB-INACT-01', 'DANG_LAM_VIEC')"
         );
-        ensureAccountExists("nv.inact01", "NV-IN01");
+        ensureAccountExists("nv.inact01", "NV-IN01", "ROLE_DEPT_STAFF");
         String token = tokenFor("nv.inact01", "NV-IN01", "PB-INACT-01", "ROLE_DEPT_STAFF",
                 List.of("PERM_REQUEST_CREATE", "PERM_REQUEST_TRACK"));
         String tomorrow = LocalDate.now().plusDays(1).toString();
@@ -1181,7 +1199,7 @@ class AllocationAndOpsScaleTest {
                 "INSERT INTO nhan_vien (ma_nv, ho_ten, cccd, email, dien_thoai, chuc_vu, ma_phong_ban, trang_thai) " +
                         "VALUES ('NV-Z01', 'NV Zero', '001099000903', 'nvz01@organization.vn', '0911990903', 'Chuyên viên', 'PB-ZERO-01', 'DANG_LAM_VIEC')"
         );
-        ensureAccountExists("nv.zero01", "NV-Z01");
+        ensureAccountExists("nv.zero01", "NV-Z01", "ROLE_DEPT_STAFF");
         String zeroToken = tokenFor("nv.zero01", "NV-Z01", "PB-ZERO-01", "ROLE_DEPT_STAFF",
                 List.of("PERM_REQUEST_CREATE", "PERM_REQUEST_TRACK"));
         String mgrToken = warehouseMgrToken();
