@@ -35,7 +35,10 @@ public class TonKhoServiceImpl implements TonKhoService {
     @Override
     @Transactional(readOnly = true)
     public int layTonKhaDung(String maKho, String maVt) {
-        return tonKhoDAM.findByKhoAndVt(maKho, maVt)
+        if (maKho == null || maKho.isBlank() || maVt == null || maVt.isBlank()) {
+            return 0;
+        }
+        return tonKhoDAM.findByKhoAndVt(maKho.trim(), maVt.trim())
                 .map(TonKho::getSoLuongKhaDung)
                 .orElse(0);
     }
@@ -43,6 +46,7 @@ public class TonKhoServiceImpl implements TonKhoService {
     @Override
     @Transactional
     public void giuCho(String maKho, String maVt, int soLuong, String maChungTu, String nguoiThucHien) {
+        validateKeyInputs(maKho, maVt);
         validatePositiveQty(soLuong);
         TonKho row = tonKhoDAM.findForUpdate(maKho, maVt)
                 .orElseThrow(() -> new InsufficientStockException(
@@ -64,6 +68,7 @@ public class TonKhoServiceImpl implements TonKhoService {
     @Override
     @Transactional
     public void giaiPhongGiuCho(String maKho, String maVt, int soLuong, String maChungTu, String nguoiThucHien) {
+        validateKeyInputs(maKho, maVt);
         validatePositiveQty(soLuong);
         TonKho row = tonKhoDAM.findForUpdate(maKho, maVt)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tồn kho " + maKho + "/" + maVt));
@@ -86,6 +91,7 @@ public class TonKhoServiceImpl implements TonKhoService {
             String nguoiThucHien,
             boolean bypassLock
     ) {
+        validateKeyInputs(maKho, maVt);
         validatePositiveQty(soLuong);
         if (!bypassLock && isKhoLocked(maKho)) {
             throw new InventoryLockedException("Kho " + maKho + " đang bị khóa kiểm kê, không thể nhập kho (BR27)");
@@ -93,24 +99,33 @@ public class TonKhoServiceImpl implements TonKhoService {
 
         TonKho row = tonKhoDAM.findForUpdate(maKho, maVt).orElse(null);
         if (row == null) {
-            TonKho created = new TonKho();
-            created.setMaKho(maKho);
-            created.setMaVt(maVt);
-            created.setSoLuongThucTe(0);
-            created.setSoLuongDaGiuCho(0);
-            created.setNguongToiThieu(0);
-            created.setNguongToiDa(Math.max(100, soLuong * 2));
-            created.setDangKhoaKiemKe(false);
-            tonKhoDAM.add(created);
-            row = tonKhoDAM.findForUpdate(maKho, maVt)
-                    .orElseThrow(() -> new IllegalStateException("Không thể khởi tạo bản ghi tồn kho"));
+            // Khóa dòng cha vat_tu trên cùng kết nối để tuần tự hóa khởi tạo dòng ton_kho đầu tiên, tránh deadlock pool kết nối
+            tonKhoDAM.lockVatTuForStockInit(maVt);
+            row = tonKhoDAM.findForUpdate(maKho, maVt).orElse(null);
+            if (row == null) {
+                TonKho created = new TonKho();
+                created.setMaKho(maKho);
+                created.setMaVt(maVt);
+                created.setSoLuongThucTe(0);
+                created.setSoLuongDaGiuCho(0);
+                created.setNguongToiThieu(0);
+                created.setNguongToiDa((int) Math.min(Integer.MAX_VALUE, Math.max(100L, (long) soLuong * 2L)));
+                created.setDangKhoaKiemKe(false);
+                tonKhoDAM.add(created);
+                row = tonKhoDAM.findForUpdate(maKho, maVt)
+                        .orElseThrow(() -> new IllegalStateException("Không thể khởi tạo bản ghi tồn kho"));
+            }
         }
 
         if (!bypassLock && row.isDangKhoaKiemKe()) {
             throw new InventoryLockedException("Kho " + maKho + " đang bị khóa kiểm kê (BR27)");
         }
 
-        int newQty = row.getSoLuongThucTe() + soLuong;
+        long sumQty = (long) row.getSoLuongThucTe() + (long) soLuong;
+        if (sumQty > Integer.MAX_VALUE) {
+            throw new BusinessException("Số lượng tồn kho vượt quá giới hạn tối đa cho phép");
+        }
+        int newQty = (int) sumQty;
         tonKhoDAM.updateQuantities(maKho, maVt, newQty, row.getSoLuongDaGiuCho());
 
         recordLedger(maKho, maVt, loaiGiaoDich, soLuong, newQty, maChungTu);
@@ -141,6 +156,7 @@ public class TonKhoServiceImpl implements TonKhoService {
             String nguoiThucHien,
             boolean bypassLock
     ) {
+        validateKeyInputs(maKho, maVt);
         validatePositiveQty(soLuong);
         if (!bypassLock && isKhoLocked(maKho)) {
             throw new InventoryLockedException("Kho " + maKho + " đang bị khóa kiểm kê, không thể xuất kho (BR27)");
@@ -205,6 +221,12 @@ public class TonKhoServiceImpl implements TonKhoService {
         ledger.setTonSauGiaoDich(tonSauGiaoDich);
         ledger.setMaChungTu(maChungTu);
         theKhoDAM.add(ledger);
+    }
+
+    private void validateKeyInputs(String maKho, String maVt) {
+        if (maKho == null || maKho.isBlank() || maVt == null || maVt.isBlank()) {
+            throw new BusinessException("Mã kho và mã vật tư không được để trống");
+        }
     }
 
     private void validatePositiveQty(int soLuong) {

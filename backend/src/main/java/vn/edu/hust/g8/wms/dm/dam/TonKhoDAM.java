@@ -56,6 +56,14 @@ public class TonKhoDAM extends AbstractDAM<TonKho, String> {
         );
     }
 
+    public void lockVatTuForStockInit(String maVt) {
+        queryMappedOne(
+                "SELECT ma_vt FROM vat_tu WHERE ma_vt = ? FOR UPDATE",
+                rs -> rs.getString("ma_vt"),
+                maVt
+        );
+    }
+
     public List<TonKho> findStocks(String maKho, String maVt, boolean lowOnly) {
         StringBuilder sql = new StringBuilder(
                 "SELECT tk.ma_kho, k.ten_kho, tk.ma_vt, vt.ten_vt, vt.don_vi_tinh, " +
