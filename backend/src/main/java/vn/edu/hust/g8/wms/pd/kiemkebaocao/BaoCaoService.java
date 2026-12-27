@@ -1,5 +1,6 @@
 package vn.edu.hust.g8.wms.pd.kiemkebaocao;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.edu.hust.g8.wms.dm.dam.BaoCaoDAM;
 import vn.edu.hust.g8.wms.foundation.BusinessException;
@@ -24,12 +25,31 @@ public class BaoCaoService {
     }
 
     public List<BaoCaoXNT> getXntReport(String maKho, String kyBaoCao) {
+        return getXntReport(maKho, kyBaoCao, null, null);
+    }
+
+    public List<BaoCaoXNT> getXntReport(String maKho, String kyBaoCao, String tuNgay, String denNgay) {
         LocalDate parsedPeriod = parseKyBaoCao(kyBaoCao);
+        LocalDate fromDate = parseDateParam(tuNgay, "tuNgay");
+        LocalDate toDate = parseDateParam(denNgay, "denNgay");
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new BusinessException(
+                    "Ngày bắt đầu (tuNgay) không được lớn hơn ngày kết thúc (denNgay)",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+        if (fromDate != null || toDate != null) {
+            return baoCaoDAM.findXntByDateRange(maKho, fromDate, toDate);
+        }
         return baoCaoDAM.findXnt(maKho, parsedPeriod);
     }
 
     public byte[] exportXntCsv(String maKho, String kyBaoCao) {
-        List<BaoCaoXNT> rows = getXntReport(maKho, kyBaoCao);
+        return exportXntCsv(maKho, kyBaoCao, null, null);
+    }
+
+    public byte[] exportXntCsv(String maKho, String kyBaoCao, String tuNgay, String denNgay) {
+        List<BaoCaoXNT> rows = getXntReport(maKho, kyBaoCao, tuNgay, denNgay);
         StringBuilder sb = new StringBuilder();
         sb.append('\uFEFF');
         sb.append("Mã kho,Tên kho,Mã vật tư,Tên vật tư,Đơn vị tính,Kỳ báo cáo,Tồn đầu kỳ,Tổng nhập,Tổng xuất,Tồn cuối kỳ\n");
@@ -49,7 +69,11 @@ public class BaoCaoService {
     }
 
     public byte[] exportXntXlsx(String maKho, String kyBaoCao) {
-        List<BaoCaoXNT> rows = getXntReport(maKho, kyBaoCao);
+        return exportXntXlsx(maKho, kyBaoCao, null, null);
+    }
+
+    public byte[] exportXntXlsx(String maKho, String kyBaoCao, String tuNgay, String denNgay) {
+        List<BaoCaoXNT> rows = getXntReport(maKho, kyBaoCao, tuNgay, denNgay);
         List<String> headers = List.of(
                 "Mã kho", "Tên kho", "Mã vật tư", "Tên vật tư", "Đơn vị tính",
                 "Kỳ báo cáo", "Tồn đầu kỳ", "Tổng nhập", "Tổng xuất", "Tồn cuối kỳ"
@@ -135,16 +159,28 @@ public class BaoCaoService {
             }
             return LocalDate.parse(trimmed).withDayOfMonth(1);
         } catch (Exception ex) {
-            throw new BusinessException("Kỳ báo cáo không hợp lệ (định dạng YYYY-MM hoặc YYYY-MM-DD): " + kyBaoCao);
+            throw new BusinessException(
+                    "Kỳ báo cáo không hợp lệ (định dạng YYYY-MM hoặc YYYY-MM-DD): " + kyBaoCao,
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+    }
+
+    private LocalDate parseDateParam(String dateStr, String paramName) {
+        if (dateStr == null || dateStr.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(dateStr.trim());
+        } catch (Exception ex) {
+            throw new BusinessException(
+                    "Tham số " + paramName + " không hợp lệ (định dạng YYYY-MM-DD): " + dateStr,
+                    HttpStatus.BAD_REQUEST
+            );
         }
     }
 
     private String csvEscape(String value) {
-        if (value == null) {
-            return "";
-        }
-        boolean needsQuotes = value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r");
-        String escaped = value.replace("\"", "\"\"");
-        return needsQuotes ? "\"" + escaped + "\"" : escaped;
+        return XlsxExportHelper.escapeCsvCell(value);
     }
 }
