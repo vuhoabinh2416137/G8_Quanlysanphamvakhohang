@@ -178,12 +178,20 @@
         </form>
       `,
       footerHtml: `
-        ${forced ? '' : '<button type="button" class="btn btn-outline" id="cpw-cancel">Hủy</button>'}
+        ${forced ? '<button type="button" class="btn btn-outline text-danger" id="cpw-logout">Đăng xuất</button>' : '<button type="button" class="btn btn-outline" id="cpw-cancel">Hủy</button>'}
         <button type="button" class="btn btn-primary" id="cpw-save">Cập nhật mật khẩu</button>
       `,
       onMount: () => {
         const cancelBtn = document.getElementById('cpw-cancel');
         if (cancelBtn) cancelBtn.addEventListener('click', () => Ui.closeModal());
+        const logoutBtn = document.getElementById('cpw-logout');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', () => {
+            Api.setToken('');
+            Ui.closeModal(true);
+            showLoginView('');
+          });
+        }
 
         document.getElementById('cpw-save').addEventListener('click', async () => {
           const form = document.getElementById('cpw-form');
@@ -195,11 +203,18 @@
             Ui.toast('warning', 'Không khớp', 'Mật khẩu xác nhận không khớp');
             return;
           }
+          if (newPw === oldPw) {
+            Ui.toast('warning', 'Mật khẩu không hợp lệ', 'Mật khẩu mới phải khác mật khẩu hiện tại');
+            return;
+          }
           try {
             await Api.changePassword({ matKhauCu: oldPw, matKhauMoi: newPw });
             if (state.user) state.user.batBuocDoiMk = false;
             Ui.closeModal(true);
             Ui.toast('success', 'Đã đổi mật khẩu', 'Mật khẩu tài khoản đã được cập nhật');
+            if (forced) {
+              navigate(state.route || 'dashboard');
+            }
           } catch (err) {
             Ui.toast('danger', 'Đổi mật khẩu thất bại', err.message);
           }
@@ -210,6 +225,10 @@
 
   async function navigate(routeId) {
     if (!state.user) return;
+    if (state.user.batBuocDoiMk) {
+      openChangePasswordModal(true);
+      return;
+    }
     let targetItem = NAV_ITEMS.find((i) => i.id === routeId);
     if (!targetItem || !canAccessNav(targetItem, state.user)) {
       targetItem = NAV_ITEMS[0];
@@ -258,10 +277,13 @@
     document.getElementById('login-view').classList.add('hidden');
     document.getElementById('app-shell').classList.remove('hidden');
     renderUserChrome();
-    navigate('dashboard');
     if (user.batBuocDoiMk) {
+      renderSidebar(0);
+      document.getElementById('main-content').innerHTML = '<div class="alert-inline alert-warning">Vui lòng đổi mật khẩu lần đầu (BR40) để tiếp tục sử dụng hệ thống.</div>';
       openChangePasswordModal(true);
+      return;
     }
+    navigate('dashboard');
   }
 
   function closeMobileSidebar() {
@@ -336,7 +358,7 @@
       else navigate('pda');
     });
 
-    // Sidebar mobile toggles
+    // Sidebar mobile & desktop toggles
     document.getElementById('btn-sidebar-toggle').addEventListener('click', () => {
       const sb = document.getElementById('sidebar');
       const bd = document.getElementById('sidebar-backdrop');
@@ -344,7 +366,7 @@
         sb.classList.toggle('open');
         bd.classList.toggle('hidden', !sb.classList.contains('open'));
       } else {
-        sb.classList.toggle('hidden');
+        sb.classList.toggle('sidebar-collapsed');
       }
     });
     document.getElementById('btn-sidebar-close').addEventListener('click', closeMobileSidebar);
@@ -386,6 +408,9 @@
 
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
+      if (state.user && state.user.batBuocDoiMk) {
+        return;
+      }
       if (e.key === 'Escape') {
         Ui.closeModal();
         document.getElementById('notification-popover').classList.add('hidden');

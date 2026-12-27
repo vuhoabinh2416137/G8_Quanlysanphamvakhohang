@@ -591,8 +591,7 @@
                 tenDangNhap: String(fd.get('tenDangNhap') || '').trim(),
                 matKhau: String(fd.get('matKhau') || ''),
                 maNv: String(fd.get('maNv') || ''),
-                roles: selectedRoles,
-                batBuocDoiMk: true
+                roles: selectedRoles
               });
               Ui.closeModal(true);
               Ui.toast('success', 'Thành công', 'Đã tạo tài khoản (yêu cầu đổi mật khẩu lần đầu)');
@@ -853,7 +852,7 @@
       Api.getWarehouses().then(Ui.extractList)
     ]);
 
-    const catMap = Object.fromEntries(cats.map((c) => [c.maDanhMuc, c.tenDanhMuc]));
+    const catMap = new Map(cats.map((c) => [c.maDanhMuc, c.tenDanhMuc]));
 
     target.innerHTML = `
       <div class="card">
@@ -898,7 +897,7 @@
                     <td class="mono fw-600">${E(it.maVt)}</td>
                     <td class="fw-600">${E(it.tenVt)}</td>
                     <td>${E(it.donViTinh)}</td>
-                    <td>${E(catMap[it.maDanhMuc] || it.maDanhMuc || '—')}</td>
+                    <td>${E(catMap.get(it.maDanhMuc) || it.maDanhMuc || '—')}</td>
                     <td class="text-sm text-muted">${E(it.quyCach || '—')}</td>
                     <td>${Ui.renderBadge(it.trangThai)}</td>
                     <td class="text-right">
@@ -940,7 +939,7 @@
           bodyHtml: `
             <div style="text-align:center;padding:12px;border:1px dashed var(--border);border-radius:8px;">
               <div class="fw-700" style="color:var(--navy);font-size:15px;">${E(it.tenVt)}</div>
-              <div class="text-xs text-muted mb-8">ĐVT: ${E(it.donViTinh)} · Danh mục: ${E(catMap[it.maDanhMuc] || it.maDanhMuc)}</div>
+              <div class="text-xs text-muted mb-8">ĐVT: ${E(it.donViTinh)} · Danh mục: ${E(catMap.get(it.maDanhMuc) || it.maDanhMuc)}</div>
               ${barcodeSvg}
             </div>
           `,
@@ -1440,7 +1439,7 @@
         const maKho = btn.getAttribute('data-kho');
         const maLoc = btn.getAttribute('data-loc');
         const w = warehouses.find((x) => x.maKho === maKho);
-        const loc = w && (w.locations || []).find((x) => x.maViTri === maLoc);
+        const loc = w && (w.locations || w.viTriKho || []).find((x) => x.maViTri === maLoc);
         if (loc) openLocModal(maKho, loc);
       });
     });
@@ -1598,11 +1597,20 @@
     });
   }
 
+  function localIsoDate(offsetDays = 0) {
+    const d = new Date(Date.now() + offsetDays * 86400000);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
   // ==================== UC03: REQUESTS & TIMELINE ====================
   let reqFilters = { trangThai: '', maPhongBan: '' };
 
   async function renderRequests(container, ctx) {
     const canCreate = hasRole(ctx.user, 'ROLE_DEPT_STAFF');
+    const isDeptStaffOnly = canCreate && !hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_MGR', 'ROLE_WAREHOUSE_STAFF']);
     const [requests, depts, items] = await Promise.all([
       Api.getRequests(reqFilters).then(Ui.extractList),
       Api.getLookupDepartments().then(Ui.extractList).catch(() => []),
@@ -1627,7 +1635,7 @@
               <option value="">-- Tất cả trạng thái --</option>
               ${['MOI_TAO', 'CHO_DUYET', 'DA_DUYET', 'TU_CHOI', 'DANG_CAP_PHAT', 'HOAN_THANH', 'DA_HUY'].map((st) => `<option value="${st}" ${reqFilters.trangThai === st ? 'selected' : ''}>${E(Ui.statusLabel(st))}</option>`).join('')}
             </select>
-            ${depts.length ? `
+            ${depts.length && !isDeptStaffOnly ? `
               <select name="maPhongBan" class="form-control">
                 <option value="">-- Tất cả phòng ban --</option>
                 ${depts.map((d) => `<option value="${A(d.maPhongBan)}" ${reqFilters.maPhongBan === d.maPhongBan ? 'selected' : ''}>${E(d.tenPhongBan)}</option>`).join('')}
@@ -1688,10 +1696,11 @@
     if (canCreate) {
       function openRequestFormModal(existing) {
         const isEdit = Boolean(existing);
-        const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-        const today = new Date().toISOString().slice(0, 10);
+        const tomorrow = localIsoDate(1);
+        const today = localIsoDate(0);
         const defaultDept = (existing && existing.maPhongBan) || ctx.user.maPhongBan || (depts[0] && depts[0].maPhongBan) || 'PB-KT';
         const deptObj = depts.find((d) => d.maPhongBan === defaultDept);
+        const hasZeroQuota = deptObj && Number(deptObj.hanMucKy || 0) <= 0;
         const defaultDate = (existing && existing.ngayMongMuonNhan) ? String(existing.ngayMongMuonNhan).slice(0, 10) : tomorrow;
 
         Ui.openModal({
@@ -1713,10 +1722,14 @@
                   <input name="ngayMongMuonNhan" type="date" min="${today}" value="${A(defaultDate)}" class="form-control" required>
                 </div>
               </div>
-              ${deptObj ? `<div class="alert-inline alert-info">Hạn mức kỳ hiện tại của <strong>${E(deptObj.tenPhongBan)}</strong>: <strong>${Ui.formatCurrency(deptObj.hanMucKy)}</strong> (BR35)</div>` : ''}
+              ${deptObj ? `<div class="alert-inline ${hasZeroQuota ? 'alert-warning' : 'alert-info'}">Hạn mức kỳ hiện tại của <strong>${E(deptObj.tenPhongBan)}</strong>: <strong>${Ui.formatCurrency(deptObj.hanMucKy)}</strong> (BR35)${hasZeroQuota ? ' — Chưa có hạn mức khả dụng, vui lòng bổ sung giải trình bên dưới.' : ''}</div>` : ''}
               <div class="form-group">
                 <label>Mục đích sử dụng *</label>
                 <textarea name="mucDichSuDung" class="form-control" required placeholder="Mô tả rõ mục đích sử dụng vật tư nội bộ...">${E(existing ? existing.mucDichSuDung : '')}</textarea>
+              </div>
+              <div class="form-group">
+                <label>Giải trình vượt hạn mức (BR35, nếu có)</label>
+                <input name="giaiTrinhVuotHanMuc" class="form-control" value="${A(existing && existing.giaiTrinhVuotHanMuc ? existing.giaiTrinhVuotHanMuc : '')}" placeholder="Nhập lý do đề xuất bổ sung / vượt hạn mức kỳ...">
               </div>
               <div class="flex items-center justify-between mb-8">
                 <strong>Danh sách vật tư yêu cầu (&ge; 1 dòng, không trùng mã VT)</strong>
@@ -1737,11 +1750,12 @@
             function addLine(prefill) {
               const row = document.createElement('div');
               row.className = 'form-grid-3 mb-8 req-line-row';
+              const qtyVal = prefill ? (Number(prefill.soLuongYeuCau) || 1) : 1;
               row.innerHTML = `
                 <select class="form-control line-vt" required>
                   ${items.map((it) => `<option value="${A(it.maVt)}" ${prefill && prefill.maVt === it.maVt ? 'selected' : ''}>${E(it.maVt)} - ${E(it.tenVt)} (${E(it.donViTinh)})</option>`).join('')}
                 </select>
-                <input type="number" min="1" value="${prefill ? prefill.soLuongYeuCau : 1}" class="form-control line-qty" placeholder="Số lượng" required>
+                <input type="number" min="1" value="${qtyVal}" class="form-control line-qty" placeholder="Số lượng" required>
                 <div class="flex gap-8">
                   <input type="text" class="form-control line-note" value="${A(prefill && prefill.ghiChu ? prefill.ghiChu : '')}" placeholder="Ghi chú dòng">
                   <button type="button" class="btn btn-outline btn-sm text-danger btn-rm-line">&times;</button>
@@ -1772,6 +1786,7 @@
                 maPhongBan: defaultDept,
                 ngayMongMuonNhan: form.ngayMongMuonNhan.value,
                 mucDichSuDung: form.mucDichSuDung.value.trim(),
+                giaiTrinhVuotHanMuc: form.giaiTrinhVuotHanMuc.value.trim(),
                 guiNgay: form.guiNgay.checked,
                 items: reqItems
               };
@@ -1781,6 +1796,9 @@
                   : await Api.createRequest(payload);
                 Ui.closeModal(true);
                 Ui.toast('success', isEdit ? 'Đã cập nhật nháp' : 'Đã lập yêu cầu', `Mã phiếu: ${saved && saved.maYeuCau ? saved.maYeuCau : 'Thành công'}`);
+                if (saved && saved.canhBaoHanMuc) {
+                  Ui.toast('warning', 'Cảnh báo hạn mức (BR35)', saved.canhBaoHanMuc, 7000);
+                }
                 await renderRequests(container, ctx);
               } catch (err) {
                 Ui.toast('danger', 'Không thể lưu yêu cầu', err.message);
@@ -1858,6 +1876,7 @@
             <div><span class="text-xs text-muted">Ngày mong muốn nhận</span><div>${Ui.formatDate(req.ngayMongMuonNhan)}</div></div>
           </div>
           <div class="mb-12"><strong>Mục đích:</strong> ${E(req.mucDichSuDung)}</div>
+          ${req.canhBaoHanMuc ? `<div class="alert-inline alert-warning"><strong>Cảnh báo hạn mức (BR35):</strong> ${E(req.canhBaoHanMuc)}</div>` : ''}
           ${req.lyDoTuChoi ? `<div class="alert-inline alert-danger"><strong>Lý do từ chối:</strong> ${E(req.lyDoTuChoi)}</div>` : ''}
 
           <h4 class="mb-8">Chi tiết vật tư yêu cầu</h4>
@@ -2019,14 +2038,15 @@
                     <tbody id="dec-lines-body">
                       ${chiTiet.map((c) => {
                         const avail = getAvail(c.maVt, c.tonKhaDung);
+                        const reqQty = Number(c.soLuongYeuCau) || 0;
                         return `
                           <tr data-vt="${A(c.maVt)}">
                             <td class="mono fw-600">${E(c.maVt)}</td>
                             <td>${E(c.tenVt || c.maVt)}</td>
-                            <td class="text-right fw-600">${Ui.formatNumber(c.soLuongYeuCau)}</td>
+                            <td class="text-right fw-600">${Ui.formatNumber(reqQty)}</td>
                             <td class="text-right mono dec-avail">${Ui.formatNumber(avail)}</td>
                             <td class="text-right">
-                              <input type="number" min="0" max="${c.soLuongYeuCau}" value="${c.soLuongYeuCau}" class="form-control dec-qty text-right" data-req="${c.soLuongYeuCau}">
+                              <input type="number" min="0" max="${reqQty}" value="${reqQty}" class="form-control dec-qty text-right" data-req="${reqQty}">
                             </td>
                           </tr>
                         `;

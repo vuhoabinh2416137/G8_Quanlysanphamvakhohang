@@ -799,13 +799,30 @@ textarea.form-control { min-height: 72px; resize: vertical; }
   max-width: 380px;
 }
 
+@media (min-width: 769px) {
+  .sidebar.sidebar-collapsed {
+    display: none;
+  }
+}
+
 @media print {
-  .sidebar, .topbar, .toast-container, .modal-footer, .page-actions, .filter-bar {
+  .sidebar, .topbar, .toast-container, .modal-footer, .modal-close, .sidebar-backdrop, .page-actions, .filter-bar {
     display: none !important;
   }
   .main-content {
     padding: 0 !important;
     max-width: 100% !important;
+  }
+  .modal-root {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+  .modal-card {
+    max-height: none !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+    box-shadow: none !important;
   }
   .card {
     box-shadow: none !important;
@@ -901,6 +918,12 @@ textarea.form-control { min-height: 72px; resize: vertical; }
   .form-grid-2, .form-grid-3, .form-grid-4 { grid-template-columns: 1fr; }
   .kpi-grid { grid-template-columns: 1fr; }
   .demo-chips { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .dropdown-notif { width: min(320px, calc(100vw - 24px)); right: -48px; }
+  .toast-container { left: 12px; right: 12px; max-width: none; }
+  .filter-bar .form-control, .filter-bar .search-input { min-width: 0; width: 100%; }
 }
 
 @media (max-width: 420px) {
