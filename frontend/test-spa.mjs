@@ -523,6 +523,8 @@ test('infra configuration, Dockerfile, and scripts match backend and deployment 
   assert.ok(dockerfile.includes('HEALTHCHECK'));
 
   // Shell scripts must have LF line endings and POSIX /bin/sh compatibility (for Alpine BusyBox ash)
+  const gitattributes = readText('.gitattributes');
+  assert.ok(/\*\.sh\s+text\s+eol=lf/.test(gitattributes), '.gitattributes must enforce LF for *.sh files');
   for (const scriptPath of ['infra/scripts/backup-db.sh', 'infra/scripts/gen-self-signed-cert.sh']) {
     const raw = readText(scriptPath);
     assert.ok(!raw.includes('\r\n'), `${scriptPath} must use LF line endings, not CRLF`);
