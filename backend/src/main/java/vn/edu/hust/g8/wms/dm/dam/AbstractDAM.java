@@ -1,5 +1,6 @@
 package vn.edu.hust.g8.wms.dm.dam;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 
 import javax.sql.DataSource;
@@ -68,7 +69,7 @@ public abstract class AbstractDAM<T, ID> {
             }
             return results;
         } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi truy vấn danh sách CSDL: " + ex.getMessage(), ex);
+            throw translateSqlException("Lỗi truy vấn danh sách CSDL", ex);
         } finally {
             mutedClose(conn, stmt, rs);
         }
@@ -87,7 +88,7 @@ public abstract class AbstractDAM<T, ID> {
             }
             return Optional.empty();
         } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi truy vấn bản ghi CSDL: " + ex.getMessage(), ex);
+            throw translateSqlException("Lỗi truy vấn bản ghi CSDL", ex);
         } finally {
             mutedClose(conn, stmt, rs);
         }
@@ -112,7 +113,7 @@ public abstract class AbstractDAM<T, ID> {
             }
             return results;
         } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi truy vấn danh sách CSDL: " + ex.getMessage(), ex);
+            throw translateSqlException("Lỗi truy vấn danh sách CSDL", ex);
         } finally {
             mutedClose(conn, stmt, rs);
         }
@@ -131,7 +132,7 @@ public abstract class AbstractDAM<T, ID> {
             }
             return Optional.empty();
         } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi truy vấn bản ghi CSDL: " + ex.getMessage(), ex);
+            throw translateSqlException("Lỗi truy vấn bản ghi CSDL", ex);
         } finally {
             mutedClose(conn, stmt, rs);
         }
@@ -147,7 +148,7 @@ public abstract class AbstractDAM<T, ID> {
             rs = stmt.executeQuery();
             return rs.next() ? rs.getInt(1) : 0;
         } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi truy vấn số lượng CSDL: " + ex.getMessage(), ex);
+            throw translateSqlException("Lỗi truy vấn số lượng CSDL", ex);
         } finally {
             mutedClose(conn, stmt, rs);
         }
@@ -161,10 +162,18 @@ public abstract class AbstractDAM<T, ID> {
             bindParameters(stmt, params);
             return stmt.executeUpdate();
         } catch (SQLException ex) {
-            throw new IllegalStateException("Lỗi cập nhật CSDL: " + ex.getMessage(), ex);
+            throw translateSqlException("Lỗi cập nhật CSDL", ex);
         } finally {
             mutedClose(conn, stmt, null);
         }
+    }
+
+    private RuntimeException translateSqlException(String context, SQLException ex) {
+        String sqlState = ex.getSQLState();
+        if (sqlState != null && sqlState.startsWith("23")) {
+            return new DataIntegrityViolationException(context + ": " + ex.getMessage(), ex);
+        }
+        return new IllegalStateException(context + ": " + ex.getMessage(), ex);
     }
 
     private void bindParameters(PreparedStatement stmt, Object... params) throws SQLException {

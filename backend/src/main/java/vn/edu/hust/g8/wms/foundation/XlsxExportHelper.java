@@ -153,11 +153,14 @@ public final class XlsxExportHelper {
 
         if (rows != null) {
             for (List<Object> row : rows) {
+                if (row == null) {
+                    continue;
+                }
                 sb.append("<row r=\"").append(rowNum).append("\">");
                 for (int c = 0; c < row.size(); c++) {
                     String ref = colLetter(c) + rowNum;
                     Object val = row.get(c);
-                    if (val instanceof Number num) {
+                    if (val instanceof Number num && Double.isFinite(num.doubleValue())) {
                         sb.append("<c r=\"").append(ref).append("\" s=\"2\" t=\"n\"><v>")
                                 .append(num)
                                 .append("</v></c>");
@@ -191,7 +194,15 @@ public final class XlsxExportHelper {
         if (name == null || name.isBlank()) {
             return "BaoCao";
         }
-        String cleaned = name.replaceAll("[\\\\/?*\\[\\]:]", " ").trim();
+        String cleaned = stripInvalidXmlChars(name)
+                .replaceAll("[\\\\/?*\\[\\]:]", " ")
+                .trim();
+        while (cleaned.startsWith("'")) {
+            cleaned = cleaned.substring(1).trim();
+        }
+        while (cleaned.endsWith("'")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 1).trim();
+        }
         if (cleaned.isEmpty()) {
             return "BaoCao";
         }
@@ -202,11 +213,60 @@ public final class XlsxExportHelper {
         if (input == null) {
             return "";
         }
-        return input
+        return stripInvalidXmlChars(input)
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("\"", "&quot;")
                 .replace("'", "&apos;");
+    }
+
+    /**
+     * Loại bỏ các ký tự điều khiển không hợp lệ theo đặc tả XML 1.0
+     * (chỉ giữ #x9, #xA, #xD, #x20-#xD7FF, #xE000-#xFFFD và surrogate pairs hợp lệ).
+     */
+    private static String stripInvalidXmlChars(String input) {
+        if (input == null || input.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(input.length());
+        int i = 0;
+        while (i < input.length()) {
+            int cp = input.codePointAt(i);
+            int charCount = Character.charCount(cp);
+            boolean valid = (cp == 0x9 || cp == 0xA || cp == 0xD
+                    || (cp >= 0x20 && cp <= 0xD7FF)
+                    || (cp >= 0xE000 && cp <= 0xFFFD)
+                    || (cp >= 0x10000 && cp <= 0x10FFFF));
+            if (valid) {
+                sb.appendCodePoint(cp);
+            }
+            i += charCount;
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Chuẩn hóa ô văn bản CSV theo RFC 4180 và chống tiêm công thức Excel/Calc
+     * (=, +, -, @, TAB, CR ở đầu giá trị hoặc ngay sau khoảng trắng đầu dòng).
+     */
+    public static String escapeCsvCell(String value) {
+        if (value == null) {
+            return "";
+        }
+        String safe = value;
+        String trimmedLead = safe.stripLeading();
+        if (!safe.isEmpty()) {
+            char firstRaw = safe.charAt(0);
+            char firstNonWs = trimmedLead.isEmpty() ? firstRaw : trimmedLead.charAt(0);
+            if (firstRaw == '=' || firstRaw == '+' || firstRaw == '-' || firstRaw == '@'
+                    || firstRaw == '\t' || firstRaw == '\r'
+                    || firstNonWs == '=' || firstNonWs == '+' || firstNonWs == '-' || firstNonWs == '@') {
+                safe = "'" + safe;
+            }
+        }
+        boolean needsQuotes = safe.contains(",") || safe.contains("\"") || safe.contains("\n") || safe.contains("\r");
+        String escaped = safe.replace("\"", "\"\"");
+        return needsQuotes ? "\"" + escaped + "\"" : escaped;
     }
 }

@@ -79,6 +79,18 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
         return opt;
     }
 
+    public Optional<PhieuXuatKho> findForUpdate(String maPhieuXuat) {
+        Optional<String> lockedId = queryMappedOne(
+                "SELECT ma_phieu_xuat FROM phieu_xuat_kho WHERE ma_phieu_xuat = ? FOR UPDATE",
+                rs -> rs.getString("ma_phieu_xuat"),
+                maPhieuXuat
+        );
+        if (lockedId.isEmpty()) {
+            return Optional.empty();
+        }
+        return getById(lockedId.get());
+    }
+
     public List<MucXuatKho> findItemsByMaPhieuXuat(String maPhieuXuat) {
         String sql = """
                 SELECT m.id, m.ma_phieu_xuat, m.ma_vt, vt.ten_vt, vt.don_vi_tinh,
@@ -190,6 +202,19 @@ public class PhieuXuatKhoDAM extends AbstractDAM<PhieuXuatKho, String> {
     public Optional<YeuCauInfo> findYeuCauInfo(String maYeuCau) {
         return queryMappedOne(
                 "SELECT ma_yeu_cau, ma_phong_ban, trang_thai, ma_kho_duyet FROM yeu_cau_cap_phat WHERE ma_yeu_cau = ?",
+                rs -> new YeuCauInfo(
+                        rs.getString("ma_yeu_cau"),
+                        rs.getString("ma_phong_ban"),
+                        rs.getString("trang_thai"),
+                        rs.getString("ma_kho_duyet")
+                ),
+                maYeuCau
+        );
+    }
+
+    public Optional<YeuCauInfo> findYeuCauInfoForUpdate(String maYeuCau) {
+        return queryMappedOne(
+                "SELECT ma_yeu_cau, ma_phong_ban, trang_thai, ma_kho_duyet FROM yeu_cau_cap_phat WHERE ma_yeu_cau = ? FOR UPDATE",
                 rs -> new YeuCauInfo(
                         rs.getString("ma_yeu_cau"),
                         rs.getString("ma_phong_ban"),

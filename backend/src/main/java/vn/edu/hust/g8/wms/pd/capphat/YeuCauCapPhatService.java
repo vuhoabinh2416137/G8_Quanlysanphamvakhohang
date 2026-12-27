@@ -26,6 +26,7 @@ import vn.edu.hust.g8.wms.pd.quantri.PhongBan;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -89,9 +90,19 @@ public class YeuCauCapPhatService {
 
     @Transactional(readOnly = true)
     public List<YeuCauCapPhat> listPendingApprovals() {
+        return listPendingApprovals(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<YeuCauCapPhat> listPendingApprovals(String maKho) {
+        String warehouse = (maKho != null && !maKho.isBlank()) ? maKho.trim() : DEFAULT_WAREHOUSE;
+        if (maKho != null && !maKho.isBlank()) {
+            khoDAM.getById(warehouse)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy kho: " + warehouse));
+        }
         List<YeuCauCapPhat> list = yeuCauCapPhatDAM.findByFilters(TrangThaiYeuCau.CHO_DUYET.name(), null);
         for (YeuCauCapPhat yc : list) {
-            enrichDetails(yc, DEFAULT_WAREHOUSE);
+            enrichDetails(yc, warehouse);
         }
         return list;
     }
@@ -125,17 +136,17 @@ public class YeuCauCapPhatService {
             throw new BusinessException("Không xác định được nhân viên lập phiếu");
         }
 
-        String quotaWarning = evaluateQuotaWarning(pb, req);
+        int currentRequestQty = req.getItems().stream()
+                .mapToInt(CapPhatDtos.RequestItemLine::getSoLuongYeuCau)
+                .sum();
+        String quotaWarning = evaluateQuotaWarning(pb, currentRequestQty, req.getGiaiTrinhVuotHanMuc(), null);
 
         String maYeuCau = idGenerator.nextCode("YC", "yeu_cau_cap_phat", "ma_yeu_cau");
         TrangThaiYeuCau status = Boolean.TRUE.equals(req.getGuiNgay())
                 ? TrangThaiYeuCau.CHO_DUYET
                 : TrangThaiYeuCau.MOI_TAO;
 
-        String mucDich = req.getMucDichSuDung().trim();
-        if (quotaWarning != null && req.getGiaiTrinhVuotHanMuc() != null && !req.getGiaiTrinhVuotHanMuc().isBlank()) {
-            mucDich = mucDich + " [Giải trình hạn mức: " + req.getGiaiTrinhVuotHanMuc().trim() + "]";
-        }
+        String mucDich = appendQuotaJustification(req.getMucDichSuDung().trim(), quotaWarning, req.getGiaiTrinhVuotHanMuc());
 
         YeuCauCapPhat yc = new YeuCauCapPhat();
         yc.setMaYeuCau(maYeuCau);
@@ -166,7 +177,7 @@ public class YeuCauCapPhatService {
 
     @Transactional
     public YeuCauCapPhat updateRequest(String maYeuCau, CapPhatDtos.CreateRequestBody req) {
-        YeuCauCapPhat existing = yeuCauCapPhatDAM.getById(maYeuCau)
+        YeuCauCapPhat existing = yeuCauCapPhatDAM.findForUpdate(maYeuCau)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu cấp phát: " + maYeuCau));
         enforceDeptOwnership(existing);
         if (existing.getTrangThai() != TrangThaiYeuCau.MOI_TAO) {
@@ -176,10 +187,17 @@ public class YeuCauCapPhatService {
 
         PhongBan pb = phongBanDAM.getById(existing.getMaPhongBan())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng ban: " + existing.getMaPhongBan()));
-        String quotaWarning = evaluateQuotaWarning(pb, req);
+        if (!"HOAT_DONG".equals(pb.getTrangThai())) {
+            throw new BusinessException("Phòng ban " + existing.getMaPhongBan() + " đang ngừng hoạt động, không thể cập nhật yêu cầu");
+        }
+
+        int currentRequestQty = req.getItems().stream()
+                .mapToInt(CapPhatDtos.RequestItemLine::getSoLuongYeuCau)
+                .sum();
+        String quotaWarning = evaluateQuotaWarning(pb, currentRequestQty, req.getGiaiTrinhVuotHanMuc(), maYeuCau);
 
         existing.setNgayMongMuonNhan(req.getNgayMongMuonNhan());
-        existing.setMucDichSuDung(req.getMucDichSuDung().trim());
+        existing.setMucDichSuDung(appendQuotaJustification(req.getMucDichSuDung().trim(), quotaWarning, req.getGiaiTrinhVuotHanMuc()));
         if (Boolean.TRUE.equals(req.getGuiNgay())) {
             existing.setTrangThai(TrangThaiYeuCau.CHO_DUYET);
         }
@@ -206,21 +224,50 @@ public class YeuCauCapPhatService {
 
     @Transactional
     public YeuCauCapPhat submitRequest(String maYeuCau) {
-        YeuCauCapPhat yc = yeuCauCapPhatDAM.getById(maYeuCau)
+        YeuCauCapPhat yc = yeuCauCapPhatDAM.findForUpdate(maYeuCau)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu cấp phát: " + maYeuCau));
         enforceDeptOwnership(yc);
         if (yc.getTrangThai() != TrangThaiYeuCau.MOI_TAO) {
             throw new BusinessException("Chỉ có thể gửi duyệt phiếu ở trạng thái MOI_TAO");
         }
+
+        PhongBan pb = phongBanDAM.getById(yc.getMaPhongBan())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phòng ban: " + yc.getMaPhongBan()));
+        if (!"HOAT_DONG".equals(pb.getTrangThai())) {
+            throw new BusinessException("Phòng ban " + yc.getMaPhongBan() + " đang ngừng hoạt động, không thể gửi duyệt");
+        }
+        if (yc.getNgayMongMuonNhan() == null || yc.getNgayMongMuonNhan().isBefore(LocalDate.now())) {
+            throw new BusinessException("Ngày mong muốn nhận phải từ hôm nay trở đi (BR36)");
+        }
+        List<ChiTietYeuCau> lines = chiTietYeuCauDAM.findByMaYeuCau(maYeuCau);
+        if (lines.isEmpty()) {
+            throw new BusinessException("Yêu cầu cấp phát phải có ít nhất 1 dòng vật tư (INV-01)");
+        }
+        int totalQty = 0;
+        for (ChiTietYeuCau line : lines) {
+            if (line.getSoLuongYeuCau() <= 0) {
+                throw new BusinessException("Số lượng yêu cầu phải lớn hơn 0 (BR34)");
+            }
+            VatTu vt = vatTuDAM.getById(line.getMaVt())
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy vật tư: " + line.getMaVt()));
+            if (vt.getTrangThai() != TrangThaiVT.DANG_SU_DUNG) {
+                throw new BusinessException("Vật tư " + vt.getMaVt() + " không ở trạng thái DANG_SU_DUNG");
+            }
+            totalQty += line.getSoLuongYeuCau();
+        }
+        String quotaWarning = evaluateQuotaWarning(pb, totalQty, null, maYeuCau);
+
         yeuCauCapPhatDAM.updateStatus(maYeuCau, TrangThaiYeuCau.CHO_DUYET, null);
         auditLogRecorder.record(SecurityUtils.getCurrentUsername(), "SUBMIT_ALLOCATION", "yeu_cau_cap_phat:" + maYeuCau, SecurityUtils.getClientIp());
         notifyWarehouseManagers(maYeuCau, yc.getMaPhongBan(), yc.getMucDichSuDung());
-        return getRequestDetail(maYeuCau, DEFAULT_WAREHOUSE);
+        YeuCauCapPhat detail = getRequestDetail(maYeuCau, DEFAULT_WAREHOUSE);
+        detail.setCanhBaoHanMuc(quotaWarning);
+        return detail;
     }
 
     @Transactional
     public YeuCauCapPhat cancelRequest(String maYeuCau) {
-        YeuCauCapPhat yc = yeuCauCapPhatDAM.getById(maYeuCau)
+        YeuCauCapPhat yc = yeuCauCapPhatDAM.findForUpdate(maYeuCau)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu cấp phát: " + maYeuCau));
         enforceDeptOwnership(yc);
         if (yc.getTrangThai() != TrangThaiYeuCau.MOI_TAO && yc.getTrangThai() != TrangThaiYeuCau.CHO_DUYET) {
@@ -233,7 +280,7 @@ public class YeuCauCapPhatService {
 
     @Transactional
     public YeuCauCapPhat decideRequest(String maYeuCau, CapPhatDtos.DecisionBody body) {
-        YeuCauCapPhat yc = yeuCauCapPhatDAM.getById(maYeuCau)
+        YeuCauCapPhat yc = yeuCauCapPhatDAM.findForUpdate(maYeuCau)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy yêu cầu cấp phát: " + maYeuCau));
         if (yc.getTrangThai() != TrangThaiYeuCau.CHO_DUYET) {
             throw new BusinessException("Chỉ có thể thẩm định yêu cầu ở trạng thái CHO_DUYET");
@@ -242,7 +289,7 @@ public class YeuCauCapPhatService {
         LoaiQuyetDinh decision;
         try {
             decision = LoaiQuyetDinh.valueOf(body.getQuyetDinh().trim());
-        } catch (IllegalArgumentException ex) {
+        } catch (Exception ex) {
             throw new BusinessException("Quyết định phê duyệt không hợp lệ: " + body.getQuyetDinh());
         }
 
@@ -267,12 +314,29 @@ public class YeuCauCapPhatService {
         }
 
         List<ChiTietYeuCau> lines = chiTietYeuCauDAM.findByMaYeuCau(maYeuCau);
+        Set<String> validMaVt = new HashSet<>();
+        for (ChiTietYeuCau line : lines) {
+            validMaVt.add(line.getMaVt());
+        }
+
         Map<String, Integer> requestedApprovalMap = new HashMap<>();
         if (body.getItems() != null) {
             for (CapPhatDtos.DecisionItemLine item : body.getItems()) {
-                if (item.getMaVt() != null) {
-                    requestedApprovalMap.put(item.getMaVt().trim(), item.getSoLuongDuyet() != null ? item.getSoLuongDuyet() : 0);
+                if (item.getMaVt() == null || item.getMaVt().isBlank()) {
+                    throw new BusinessException("Mã vật tư trong quyết định phê duyệt không được để trống");
                 }
+                String maVt = item.getMaVt().trim();
+                if (!validMaVt.contains(maVt)) {
+                    throw new BusinessException("Vật tư " + maVt + " không thuộc yêu cầu cấp phát " + maYeuCau);
+                }
+                if (requestedApprovalMap.containsKey(maVt)) {
+                    throw new BusinessException("Vật tư " + maVt + " bị trùng lặp trong quyết định phê duyệt");
+                }
+                int qty = item.getSoLuongDuyet() != null ? item.getSoLuongDuyet() : 0;
+                if (qty < 0) {
+                    throw new BusinessException("Số lượng duyệt của " + maVt + " không được âm (INV-02)");
+                }
+                requestedApprovalMap.put(maVt, qty);
             }
         }
 
@@ -305,6 +369,8 @@ public class YeuCauCapPhatService {
             throw new BusinessException("Quyết định DUYET_MOT_PHAN yêu cầu ít nhất 1 dòng có số lượng duyệt nhỏ hơn số lượng yêu cầu");
         }
 
+        // Khóa dòng tồn kho theo thứ tự mã vật tư tăng dần để tránh deadlock khi duyệt đồng thời
+        lines.sort(Comparator.comparing(ChiTietYeuCau::getMaVt));
         for (ChiTietYeuCau line : lines) {
             int approvedQty = (decision == LoaiQuyetDinh.DUYET_TOAN_PHAN && requestedApprovalMap.isEmpty())
                     ? line.getSoLuongYeuCau()
@@ -329,14 +395,20 @@ public class YeuCauCapPhatService {
     }
 
     private void validateRequestBody(CapPhatDtos.CreateRequestBody req) {
-        if (req.getItems() == null || req.getItems().isEmpty()) {
+        if (req == null || req.getItems() == null || req.getItems().isEmpty()) {
             throw new BusinessException("Yêu cầu cấp phát phải có ít nhất 1 dòng vật tư (INV-01)");
         }
-        if (req.getNgayMongMuonNhan().isBefore(LocalDate.now())) {
+        if (req.getMucDichSuDung() == null || req.getMucDichSuDung().isBlank()) {
+            throw new BusinessException("Mục đích sử dụng không được để trống (BR33)");
+        }
+        if (req.getNgayMongMuonNhan() == null || req.getNgayMongMuonNhan().isBefore(LocalDate.now())) {
             throw new BusinessException("Ngày mong muốn nhận phải từ hôm nay trở đi (BR36)");
         }
         Set<String> seenItems = new HashSet<>();
         for (CapPhatDtos.RequestItemLine line : req.getItems()) {
+            if (line.getMaVt() == null || line.getMaVt().isBlank()) {
+                throw new BusinessException("Mã vật tư không được để trống");
+            }
             if (line.getSoLuongYeuCau() == null || line.getSoLuongYeuCau() <= 0) {
                 throw new BusinessException("Số lượng yêu cầu phải lớn hơn 0 (BR34)");
             }
@@ -364,15 +436,39 @@ public class YeuCauCapPhatService {
         }
     }
 
-    private String evaluateQuotaWarning(PhongBan pb, CapPhatDtos.CreateRequestBody req) {
+    private String evaluateQuotaWarning(PhongBan pb, int currentRequestQty, String giaiTrinh, String excludeMaYeuCau) {
         BigDecimal hanMuc = pb.getHanMucKy() != null ? pb.getHanMucKy() : BigDecimal.ZERO;
+        boolean hasJustification = giaiTrinh != null && !giaiTrinh.isBlank();
         if (hanMuc.compareTo(BigDecimal.ZERO) <= 0) {
-            if (req.getGiaiTrinhVuotHanMuc() == null || req.getGiaiTrinhVuotHanMuc().isBlank()) {
+            if (!hasJustification) {
                 return "Phòng ban " + pb.getMaPhongBan() + " chưa có hạn mức kỳ khả dụng (BR35) — cần Quản lý kho rà soát trước khi duyệt.";
             }
             return "Đã ghi nhận giải trình vượt hạn mức cho phòng ban " + pb.getMaPhongBan() + " (BR35).";
         }
+        int existingMonthlyQty = yeuCauCapPhatDAM.sumRequestedQtyThisMonthByDept(pb.getMaPhongBan(), excludeMaYeuCau);
+        long projectedTotal = (long) existingMonthlyQty + (long) currentRequestQty;
+        if (BigDecimal.valueOf(projectedTotal).compareTo(hanMuc) > 0) {
+            if (!hasJustification) {
+                return String.format(
+                        "Tổng số lượng yêu cầu trong kỳ (%d = lũy kế %d + phiếu này %d) vượt hạn mức kỳ %s của phòng ban %s (BR35).",
+                        projectedTotal, existingMonthlyQty, currentRequestQty, hanMuc.stripTrailingZeros().toPlainString(), pb.getMaPhongBan()
+                );
+            }
+            return "Đã ghi nhận giải trình vượt hạn mức kỳ cho phòng ban " + pb.getMaPhongBan() + " (BR35).";
+        }
         return null;
+    }
+
+    private String appendQuotaJustification(String mucDich, String quotaWarning, String giaiTrinh) {
+        if (quotaWarning == null || giaiTrinh == null || giaiTrinh.isBlank()) {
+            return mucDich;
+        }
+        String trimmedReason = giaiTrinh.trim();
+        String suffix = "[Giải trình hạn mức: " + trimmedReason + "]";
+        if (mucDich.contains(suffix)) {
+            return mucDich;
+        }
+        return mucDich + " " + suffix;
     }
 
     private String resolveDepartmentForWrite(String requestedDept) {

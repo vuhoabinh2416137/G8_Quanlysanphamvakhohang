@@ -15,6 +15,7 @@ import vn.edu.hust.g8.wms.pd.quantri.AuditLogRecorder;
 import vn.edu.hust.g8.wms.pd.vanhanhkho.dto.TaoPhieuNhapRequest;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -50,6 +51,12 @@ public class NhapKhoService {
 
     @Transactional
     public PhieuNhapKho createImport(TaoPhieuNhapRequest request) {
+        if (request == null || request.getMaKho() == null || request.getMaKho().isBlank()) {
+            throw new BusinessException("Mã kho nhập không được để trống");
+        }
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw new BusinessException("Phiếu nhập phải có ít nhất 1 dòng vật tư");
+        }
         LyDoNhap lyDo = parseLyDoNhap(request.getLyDoNhap());
         if (lyDo == LyDoNhap.KIEM_KE_THUA) {
             throw new BusinessException("Phiếu nhập cân bằng KIEM_KE_THUA được hệ thống tự động sinh khi phê duyệt phiên kiểm kê (BR29)");
@@ -79,12 +86,20 @@ public class NhapKhoService {
             throw new InventoryLockedException("Kho " + maKho + " đang khóa kiểm kê, không thể lập phiếu nhập (BR27)");
         }
 
+        if (lyDo == LyDoNhap.CHUYEN_KHO_DEN) {
+            // Khóa các phiếu xuất CHUYEN_KHO_DI liên quan để chống race condition vượt hạn mức điều chuyển (BR25)
+            phieuNhapKhoDAM.lockTransferExportsForUpdate(maKhoNguon, maKho);
+        }
+
         List<MucNhapKho> items = new ArrayList<>();
         Set<String> seenItems = new HashSet<>();
         for (TaoPhieuNhapRequest.MucNhapRequest itemReq : request.getItems()) {
             // BR15: Số lượng giao & thực nhận phải > 0
             if (itemReq.getSoLuongGiao() <= 0 || itemReq.getSoLuongThucNhan() <= 0) {
                 throw new BusinessException("Số lượng giao và số lượng thực nhận phải lớn hơn 0 (BR15)");
+            }
+            if (itemReq.getMaVt() == null || itemReq.getMaVt().isBlank()) {
+                throw new BusinessException("Mã vật tư không được để trống");
             }
             String maVt = itemReq.getMaVt().trim();
             if (!seenItems.add(maVt)) {
@@ -139,7 +154,9 @@ public class NhapKhoService {
 
         phieuNhapKhoDAM.add(phieu);
 
-        for (MucNhapKho muc : items) {
+        List<MucNhapKho> orderedForLocking = new ArrayList<>(items);
+        orderedForLocking.sort(Comparator.comparing(MucNhapKho::getMaVt));
+        for (MucNhapKho muc : orderedForLocking) {
             tonKhoService.congTonKho(
                     maKho,
                     muc.getMaVt(),

@@ -135,6 +135,22 @@ public class PhieuNhapKhoDAM extends AbstractDAM<PhieuNhapKho, String> {
         return executeUpdate(sql, entity.getMaPhieuNhap()) > 0;
     }
 
+    public void lockTransferExportsForUpdate(String maKhoNguon, String maKhoDich) {
+        queryMappedList(
+                """
+                        SELECT ma_phieu_xuat
+                        FROM phieu_xuat_kho
+                        WHERE ly_do_xuat = 'CHUYEN_KHO_DI'
+                          AND trang_thai = 'DA_XAC_NHAN'
+                          AND ma_kho = ?
+                          AND ma_kho_nhan = ?
+                        FOR UPDATE
+                        """,
+                rs -> rs.getString("ma_phieu_xuat"),
+                maKhoNguon, maKhoDich
+        );
+    }
+
     /**
      * BR25: Tính số lượng điều chuyển đang chờ nhập kho đích
      * = SUM(xuất CHUYEN_KHO_DI đã xác nhận) - SUM(nhập CHUYEN_KHO_DEN đã xác nhận).

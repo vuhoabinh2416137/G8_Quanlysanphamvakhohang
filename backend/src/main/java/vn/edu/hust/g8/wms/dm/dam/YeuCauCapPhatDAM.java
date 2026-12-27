@@ -40,6 +40,15 @@ public class YeuCauCapPhatDAM extends AbstractDAM<YeuCauCapPhat, String> {
         );
     }
 
+    public Optional<YeuCauCapPhat> findForUpdate(String id) {
+        return queryOne(
+                "SELECT yc.ma_yeu_cau, yc.ma_phong_ban, yc.ma_nv_yeu_cau, yc.ma_kho_duyet, " +
+                        "yc.ngay_yeu_cau, yc.ngay_mong_muon_nhan, yc.muc_dich_su_dung, yc.ly_do_tu_choi, yc.trang_thai " +
+                        "FROM yeu_cau_cap_phat yc WHERE yc.ma_yeu_cau = ? FOR UPDATE",
+                id
+        );
+    }
+
     public List<YeuCauCapPhat> findByFilters(String trangThai, String maPhongBan) {
         StringBuilder sql = new StringBuilder(
                 "SELECT yc.ma_yeu_cau, yc.ma_phong_ban, pb.ten_phong_ban, yc.ma_nv_yeu_cau, nv.ho_ten AS ten_nv_yeu_cau, " +
@@ -108,6 +117,22 @@ public class YeuCauCapPhatDAM extends AbstractDAM<YeuCauCapPhat, String> {
                 maPhongBan,
                 Timestamp.valueOf(java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay())
         );
+    }
+
+    public int sumRequestedQtyThisMonthByDept(String maPhongBan, String excludeMaYeuCau) {
+        String base = "SELECT COALESCE(SUM(CASE " +
+                "WHEN yc.trang_thai IN ('DA_DUYET','DANG_CAP_PHAT','HOAN_THANH') THEN ct.so_luong_duyet " +
+                "ELSE ct.so_luong_yeu_cau END), 0) " +
+                "FROM yeu_cau_cap_phat yc " +
+                "JOIN chi_tiet_yeu_cau ct ON ct.ma_yeu_cau = yc.ma_yeu_cau " +
+                "WHERE yc.ma_phong_ban = ? " +
+                "AND yc.trang_thai IN ('CHO_DUYET','DA_DUYET','DANG_CAP_PHAT','HOAN_THANH') " +
+                "AND yc.ngay_yeu_cau >= ?";
+        Timestamp monthStart = Timestamp.valueOf(java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay());
+        if (excludeMaYeuCau != null && !excludeMaYeuCau.isBlank()) {
+            return queryInt(base + " AND yc.ma_yeu_cau <> ?", maPhongBan, monthStart, excludeMaYeuCau);
+        }
+        return queryInt(base, maPhongBan, monthStart);
     }
 
     public boolean updateStatus(String maYeuCau, TrangThaiYeuCau trangThai, String lyDoTuChoi) {

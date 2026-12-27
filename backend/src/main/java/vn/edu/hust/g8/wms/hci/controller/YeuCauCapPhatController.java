@@ -74,8 +74,10 @@ public class YeuCauCapPhatController {
 
     @GetMapping("/approvals/pending")
     @PreAuthorize("hasRole('WAREHOUSE_MGR')")
-    public ApiResponse<List<YeuCauCapPhat>> listPendingApprovals() {
-        return ApiResponse.ok(yeuCauCapPhatService.listPendingApprovals());
+    public ApiResponse<List<YeuCauCapPhat>> listPendingApprovals(
+            @RequestParam(required = false) String maKho
+    ) {
+        return ApiResponse.ok(yeuCauCapPhatService.listPendingApprovals(maKho));
     }
 
     @PutMapping("/requests/{maYeuCau}/decision")

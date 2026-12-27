@@ -12,7 +12,7 @@
   }
 
   function escapeAttr(value) {
-    return escapeHtml(value);
+    return escapeHtml(value).replace(/`/g, '&#96;');
   }
 
   function formatNumber(val) {
@@ -112,12 +112,14 @@
 
   function statusLabel(code) {
     if (!code) return '—';
-    return (STATUS_META[code] && STATUS_META[code].label) || String(code);
+    return Object.prototype.hasOwnProperty.call(STATUS_META, code) ? STATUS_META[code].label : String(code);
   }
 
   function renderBadge(code, fallbackText) {
     if (!code && !fallbackText) return '<span class="badge badge-neutral">—</span>';
-    const meta = STATUS_META[code] || { label: fallbackText || code, cls: 'badge-neutral' };
+    const meta = Object.prototype.hasOwnProperty.call(STATUS_META, code)
+      ? STATUS_META[code]
+      : { label: fallbackText || code, cls: 'badge-neutral' };
     return `<span class="badge ${meta.cls}">${escapeHtml(meta.label)}</span>`;
   }
 
@@ -140,7 +142,7 @@
   };
 
   function icon(name) {
-    return ICONS[name] || '';
+    return Object.prototype.hasOwnProperty.call(ICONS, name) ? ICONS[name] : '';
   }
 
   function toast(type, title, message, duration = 4200) {
@@ -186,13 +188,14 @@
     root.innerHTML = `
       <div class="modal-card ${sizeCls}">
         <div class="modal-header">
-          <h3>${escapeHtml(title)}</h3>
+          <h3 id="modal-title">${escapeHtml(title)}</h3>
           ${locked ? '' : '<button type="button" class="modal-close" id="modal-close-x" aria-label="Đóng">&times;</button>'}
         </div>
         <div class="modal-body">${bodyHtml}</div>
         ${footerHtml ? `<div class="modal-footer">${footerHtml}</div>` : ''}
       </div>
     `;
+    root.setAttribute('aria-labelledby', 'modal-title');
     root.classList.remove('hidden');
 
     if (!locked) {
@@ -307,7 +310,7 @@
     }
     const totalW = Math.max(180, Math.ceil(x + 8));
     return `
-      <svg viewBox="0 0 ${totalW} 74" width="${totalW}" height="74" xmlns="http://www.w3.org/2000/svg">
+      <svg viewBox="0 0 ${totalW} 74" width="${totalW}" height="74" role="img" aria-label="Barcode ${escapeAttr(str)}" xmlns="http://www.w3.org/2000/svg">
         <rect x="0" y="0" width="${totalW}" height="74" fill="#ffffff" stroke="#dadce0"/>
         ${bars}
         <text x="${totalW / 2}" y="66" font-family="Consolas, monospace" font-size="11" text-anchor="middle" fill="#202124">${escapeHtml(str)}</text>
@@ -346,12 +349,16 @@
       <h1>${escapeHtml(title)}</h1>
       <div style="font-size:12px;color:#5f6368;">G8 Internal WMS — Hệ thống Quản lý Vật tư &amp; Kho hàng Nội bộ</div>
     </div>
-    <button class="no-print" onclick="window.print()" style="padding:6px 12px;cursor:pointer;">In / Lưu PDF</button>
+    <button type="button" id="wms-print-btn" class="no-print" style="padding:6px 12px;cursor:pointer;">In / Lưu PDF</button>
   </div>
   ${htmlContent}
 </body>
 </html>`);
     win.document.close();
+    const printBtn = win.document.getElementById('wms-print-btn');
+    if (printBtn) {
+      printBtn.addEventListener('click', () => win.print());
+    }
   }
 
   global.WmsUi = {

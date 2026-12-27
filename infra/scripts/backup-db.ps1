@@ -30,12 +30,27 @@ if (Get-Command docker -ErrorAction SilentlyContinue) {
 
 if ($dockerRunning) {
     Write-Host "[$(Get-Date)] Running pg_dump in Docker container $ContainerName..."
-    docker exec $ContainerName pg_dump -U $DbUser -d $DbName -Fc | Set-Content -Path $DumpFile -AsByteStream
-    docker exec $ContainerName pg_dump -U $DbUser -d $DbName | Out-File -FilePath $SqlFile -Encoding utf8
+    $RemoteDump = "/tmp/wms_${Timestamp}.dump"
+    $RemoteSql = "/tmp/wms_${Timestamp}.sql"
+    try {
+        docker exec $ContainerName pg_dump -U $DbUser -d $DbName -Fc -f $RemoteDump
+        if ($LASTEXITCODE -ne 0) { throw "pg_dump (-Fc) failed inside container $ContainerName with exit code $LASTEXITCODE" }
+        docker cp "${ContainerName}:${RemoteDump}" $DumpFile
+        if ($LASTEXITCODE -ne 0) { throw "docker cp dump failed with exit code $LASTEXITCODE" }
+
+        docker exec $ContainerName pg_dump -U $DbUser -d $DbName -f $RemoteSql
+        if ($LASTEXITCODE -ne 0) { throw "pg_dump (.sql) failed inside container $ContainerName with exit code $LASTEXITCODE" }
+        docker cp "${ContainerName}:${RemoteSql}" $SqlFile
+        if ($LASTEXITCODE -ne 0) { throw "docker cp sql failed with exit code $LASTEXITCODE" }
+    } finally {
+        docker exec $ContainerName rm -f $RemoteDump $RemoteSql 2>$null | Out-Null
+    }
 } else {
     Write-Host "[$(Get-Date)] Running local pg_dump..."
     pg_dump -h $DbHost -p $DbPort -U $DbUser -d $DbName -Fc -f $DumpFile
+    if ($LASTEXITCODE -ne 0) { throw "Local pg_dump (-Fc) failed with exit code $LASTEXITCODE" }
     pg_dump -h $DbHost -p $DbPort -U $DbUser -d $DbName -f $SqlFile
+    if ($LASTEXITCODE -ne 0) { throw "Local pg_dump (.sql) failed with exit code $LASTEXITCODE" }
 }
 
 Write-Host "[$(Get-Date)] Backup created: $DumpFile and $SqlFile"

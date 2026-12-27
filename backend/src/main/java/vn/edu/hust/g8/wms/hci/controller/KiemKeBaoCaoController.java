@@ -133,16 +133,18 @@ public class KiemKeBaoCaoController {
             byte[] bytes = kiemKeService.exportAuditReport(maPhien, "csv");
             return fileResponse(bytes, new MediaType("text", "csv", StandardCharsets.UTF_8), "kiem-ke-" + maPhien + ".csv");
         }
-        throw new BusinessException("Chỉ hỗ trợ xuất định dạng csv hoặc xlsx");
+        throw new BusinessException("Chỉ hỗ trợ xuất định dạng csv hoặc xlsx", HttpStatus.BAD_REQUEST);
     }
 
     @GetMapping("/reports/xnt")
     @PreAuthorize("hasRole('WAREHOUSE_MGR')")
     public ResponseEntity<ApiResponse<List<BaoCaoXNT>>> getXntReport(
             @RequestParam(required = false) String maKho,
-            @RequestParam(required = false) String kyBaoCao
+            @RequestParam(required = false) String kyBaoCao,
+            @RequestParam(required = false) String tuNgay,
+            @RequestParam(required = false) String denNgay
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(baoCaoService.getXntReport(maKho, kyBaoCao)));
+        return ResponseEntity.ok(ApiResponse.ok(baoCaoService.getXntReport(maKho, kyBaoCao, tuNgay, denNgay)));
     }
 
     @GetMapping("/reports/xnt/export")
@@ -150,17 +152,19 @@ public class KiemKeBaoCaoController {
     public ResponseEntity<byte[]> exportXnt(
             @RequestParam(required = false) String maKho,
             @RequestParam(required = false) String kyBaoCao,
+            @RequestParam(required = false) String tuNgay,
+            @RequestParam(required = false) String denNgay,
             @RequestParam(defaultValue = "csv") String format
     ) {
         if ("xlsx".equalsIgnoreCase(format)) {
-            byte[] bytes = baoCaoService.exportXntXlsx(maKho, kyBaoCao);
+            byte[] bytes = baoCaoService.exportXntXlsx(maKho, kyBaoCao, tuNgay, denNgay);
             return fileResponse(bytes, XLSX_MEDIA_TYPE, "bao-cao-xnt.xlsx");
         }
         if ("csv".equalsIgnoreCase(format)) {
-            byte[] csvBytes = baoCaoService.exportXntCsv(maKho, kyBaoCao);
+            byte[] csvBytes = baoCaoService.exportXntCsv(maKho, kyBaoCao, tuNgay, denNgay);
             return fileResponse(csvBytes, new MediaType("text", "csv", StandardCharsets.UTF_8), "bao-cao-xnt.csv");
         }
-        throw new BusinessException("Chỉ hỗ trợ xuất định dạng csv hoặc xlsx");
+        throw new BusinessException("Chỉ hỗ trợ xuất định dạng csv hoặc xlsx", HttpStatus.BAD_REQUEST);
     }
 
     @GetMapping("/reports/stock-cards")
@@ -202,7 +206,7 @@ public class KiemKeBaoCaoController {
             byte[] bytes = baoCaoService.exportAllocationsByDeptCsv(maPhongBan);
             return fileResponse(bytes, new MediaType("text", "csv", StandardCharsets.UTF_8), "cap-phat-phong-ban.csv");
         }
-        throw new BusinessException("Chỉ hỗ trợ xuất định dạng csv hoặc xlsx");
+        throw new BusinessException("Chỉ hỗ trợ xuất định dạng csv hoặc xlsx", HttpStatus.BAD_REQUEST);
     }
 
     private ResponseEntity<byte[]> fileResponse(byte[] content, MediaType mediaType, String filename) {

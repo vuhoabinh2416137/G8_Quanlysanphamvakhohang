@@ -49,6 +49,131 @@ public class BaoCaoDAM extends AbstractDAM<BaoCaoXNT, String> {
         return queryList(sql.toString(), params.toArray());
     }
 
+    /**
+     * Tính báo cáo Xuất - Nhập - Tồn trực tiếp từ sổ cái the_kho trong khoảng ngày [tuNgay, denNgay].
+     * Bảo đảm bất biến BR41 / INV-07: tong_ton_cuoi = tong_ton_dau + tong_nhap - tong_xuat,
+     * kể cả khi mặt hàng không có phát sinh trong khoảng ngày (kế thừa tồn đầu kỳ).
+     */
+    public List<BaoCaoXNT> findXntByDateRange(String maKho, LocalDate tuNgay, LocalDate denNgay) {
+        Timestamp startTs = tuNgay != null ? Timestamp.valueOf(tuNgay.atStartOfDay()) : null;
+        Timestamp endExclTs = denNgay != null ? Timestamp.valueOf(denNgay.plusDays(1).atStartOfDay()) : null;
+        LocalDate periodLabel = tuNgay != null ? tuNgay : (denNgay != null ? denNgay : LocalDate.now());
+
+        List<Object> params = new ArrayList<>();
+
+        // 1. Tham số cho cột ky_bao_cao
+        params.add(Date.valueOf(periodLabel));
+
+        // 2. Biểu thức tính tong_ton_dau: ưu tiên số dư cuối ngay trước startTs,
+        //    nếu chưa có thì lấy số dư trước phát sinh đầu tiên trong kỳ (tong_sau - phat_sinh)
+        StringBuilder firstInRangeSql = new StringBuilder("""
+                SELECT (f.ton_sau_giao_dich - f.so_luong_phat_sinh)
+                FROM the_kho f
+                WHERE f.ma_kho = c.ma_kho
+                  AND f.ma_vt = c.ma_vt
+                """);
+        if (startTs != null) {
+            firstInRangeSql.append(" AND f.thoi_diem >= ? ");
+        }
+        if (endExclTs != null) {
+            firstInRangeSql.append(" AND f.thoi_diem < ? ");
+        }
+        firstInRangeSql.append(" ORDER BY f.thoi_diem ASC, f.ma_the_kho ASC LIMIT 1 ");
+
+        StringBuilder tonDauExpr = new StringBuilder("COALESCE(");
+        if (startTs != null) {
+            tonDauExpr.append("""
+                    (
+                        SELECT prev.ton_sau_giao_dich
+                        FROM the_kho prev
+                        WHERE prev.ma_kho = c.ma_kho
+                          AND prev.ma_vt = c.ma_vt
+                          AND prev.thoi_diem < ?
+                        ORDER BY prev.thoi_diem DESC, prev.ma_the_kho DESC
+                        LIMIT 1
+                    ),
+                    """);
+            params.add(startTs);
+        }
+        tonDauExpr.append("(").append(firstInRangeSql).append("), 0)");
+        if (startTs != null) {
+            params.add(startTs);
+        }
+        if (endExclTs != null) {
+            params.add(endExclTs);
+        }
+
+        // 3. Biểu thức tính tong_nhap trong [startTs, endExclTs)
+        StringBuilder nhapExpr = new StringBuilder("""
+                COALESCE((
+                    SELECT SUM(t.so_luong_phat_sinh)
+                    FROM the_kho t
+                    WHERE t.ma_kho = c.ma_kho
+                      AND t.ma_vt = c.ma_vt
+                      AND t.so_luong_phat_sinh > 0
+                """);
+        if (startTs != null) {
+            nhapExpr.append(" AND t.thoi_diem >= ? ");
+            params.add(startTs);
+        }
+        if (endExclTs != null) {
+            nhapExpr.append(" AND t.thoi_diem < ? ");
+            params.add(endExclTs);
+        }
+        nhapExpr.append("), 0)");
+
+        // 4. Biểu thức tính tong_xuat trong [startTs, endExclTs)
+        StringBuilder xuatExpr = new StringBuilder("""
+                COALESCE((
+                    SELECT SUM(-t.so_luong_phat_sinh)
+                    FROM the_kho t
+                    WHERE t.ma_kho = c.ma_kho
+                      AND t.ma_vt = c.ma_vt
+                      AND t.so_luong_phat_sinh < 0
+                """);
+        if (startTs != null) {
+            xuatExpr.append(" AND t.thoi_diem >= ? ");
+            params.add(startTs);
+        }
+        if (endExclTs != null) {
+            xuatExpr.append(" AND t.thoi_diem < ? ");
+            params.add(endExclTs);
+        }
+        xuatExpr.append("), 0)");
+
+        // 5. Tập (ma_kho, ma_vt) đã xuất hiện trong sổ cái trước endExclTs
+        StringBuilder capSubquery = new StringBuilder("""
+                SELECT DISTINCT tk.ma_kho, tk.ma_vt
+                FROM the_kho tk
+                WHERE 1=1
+                """);
+        if (maKho != null && !maKho.isBlank()) {
+            capSubquery.append(" AND tk.ma_kho = ? ");
+            params.add(maKho.trim());
+        }
+        if (endExclTs != null) {
+            capSubquery.append(" AND tk.thoi_diem < ? ");
+            params.add(endExclTs);
+        }
+
+        String sql = "SELECT th.ma_kho, th.ten_kho, th.ma_vt, th.ten_vt, th.don_vi_tinh, "
+                + "th.ky_bao_cao, th.tong_ton_dau, th.tong_nhap, th.tong_xuat, "
+                + "(th.tong_ton_dau + th.tong_nhap - th.tong_xuat) AS tong_ton_cuoi "
+                + "FROM ("
+                + "SELECT c.ma_kho, k.ten_kho, c.ma_vt, vt.ten_vt, vt.don_vi_tinh, "
+                + "CAST(? AS DATE) AS ky_bao_cao, "
+                + tonDauExpr + " AS tong_ton_dau, "
+                + nhapExpr + " AS tong_nhap, "
+                + xuatExpr + " AS tong_xuat "
+                + "FROM (" + capSubquery + ") c "
+                + "JOIN kho k ON k.ma_kho = c.ma_kho "
+                + "JOIN vat_tu vt ON vt.ma_vt = c.ma_vt"
+                + ") th "
+                + "ORDER BY th.ma_kho ASC, th.ma_vt ASC";
+
+        return queryList(sql, params.toArray());
+    }
+
     public List<TheKhoDTO> findStockCards(String maKho, String maVt) {
         StringBuilder sql = new StringBuilder("""
                 SELECT tk.ma_the_kho, tk.ma_kho, k.ten_kho, tk.ma_vt, vt.ten_vt, vt.don_vi_tinh,

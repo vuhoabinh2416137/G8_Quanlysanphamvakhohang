@@ -1,5 +1,6 @@
 package vn.edu.hust.g8.wms.pd.kiemkebaocao;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.g8.wms.dm.dam.PhienKiemKeDAM;
@@ -27,6 +28,7 @@ import vn.edu.hust.g8.wms.pd.vanhanhkho.PhieuXuatKho;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -67,7 +69,10 @@ public class KiemKeService {
     public PhienKiemKe getAuditDetail(String maPhien, boolean blind) {
         PhienKiemKe phien = phienKiemKeDAM.getById(maPhien)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiên kiểm kê: " + maPhien));
-        if (blind && TrangThaiKiemKe.DANG_KIEM_DEM.name().equals(phien.getTrangThai())) {
+        // Cưỡng chế chế độ đếm mù cho Thủ kho khi phiên đang DANG_KIEM_DEM (ngăn bỏ qua ?blind=false)
+        boolean isStaffOnly = SecurityUtils.hasRole("WAREHOUSE_STAFF") && !SecurityUtils.hasRole("WAREHOUSE_MGR");
+        boolean effectiveBlind = blind || isStaffOnly;
+        if (effectiveBlind && TrangThaiKiemKe.DANG_KIEM_DEM.name().equals(phien.getTrangThai())) {
             for (MucKiemKe item : phien.getItems()) {
                 item.setSoLuongSoSach(null);
                 item.setChenhLech(null);
@@ -79,10 +84,19 @@ public class KiemKeService {
 
     @Transactional
     public PhienKiemKe createAudit(TaoPhienKiemKeRequest request) {
+        if (request == null || request.getMaKho() == null || request.getMaKho().isBlank()) {
+            throw new BusinessException("Mã kho kiểm kê không được để trống", HttpStatus.BAD_REQUEST);
+        }
         String maKho = request.getMaKho().trim();
         if (!phienKiemKeDAM.existsKho(maKho)) {
             throw new ResourceNotFoundException("Không tìm thấy kho: " + maKho);
         }
+
+        String phamVi = request.getPhamVi() != null ? request.getPhamVi().trim() : null;
+        if (phamVi != null && phamVi.length() > 255) {
+            throw new BusinessException("Phạm vi kiểm kê không được vượt quá 255 ký tự", HttpStatus.BAD_REQUEST);
+        }
+        String thanhVienBanKk = request.getThanhVienBanKk() != null ? request.getThanhVienBanKk().trim() : null;
 
         // BR26: Mỗi kho chỉ có tối đa 1 phiên kiểm kê đang mở
         if (phienKiemKeDAM.hasActiveSessionForKho(maKho)) {
@@ -100,9 +114,9 @@ public class KiemKeService {
         phien.setMaPhien(maPhien);
         phien.setMaKho(maKho);
         phien.setTruongBanKk(actorMaNv);
-        phien.setThanhVienBanKk(request.getThanhVienBanKk());
+        phien.setThanhVienBanKk(thanhVienBanKk);
         phien.setNgayBatDau(LocalDateTime.now());
-        phien.setPhamVi(request.getPhamVi());
+        phien.setPhamVi(phamVi);
         phien.setTrangThai(startNow ? TrangThaiKiemKe.DANG_KIEM_DEM.name() : TrangThaiKiemKe.MOI_TAO.name());
 
         phienKiemKeDAM.add(phien);
@@ -157,16 +171,24 @@ public class KiemKeService {
         Set<String> validMaVt = phien.getItems().stream()
                 .map(MucKiemKe::getMaVt)
                 .collect(Collectors.toSet());
+        Set<String> seenMaVt = new HashSet<>();
 
         for (CapNhatKiemDemRequest.MucKiemDemInput input : request.getItems()) {
+            if (input == null || input.getMaVt() == null || input.getMaVt().isBlank()) {
+                throw new BusinessException("Mã vật tư kiểm đếm không được để trống", HttpStatus.BAD_REQUEST);
+            }
             String maVt = input.getMaVt().trim();
+            if (!seenMaVt.add(maVt)) {
+                throw new BusinessException("Danh sách kiểm đếm bị trùng mã vật tư: " + maVt, HttpStatus.BAD_REQUEST);
+            }
             if (!validMaVt.contains(maVt)) {
-                throw new BusinessException("Vật tư " + maVt + " không nằm trong danh sách kiểm kê của phiên " + maPhien);
+                throw new BusinessException("Vật tư " + maVt + " không nằm trong danh sách kiểm kê của phiên " + maPhien, HttpStatus.BAD_REQUEST);
             }
             if (input.getSoLuongThucTe() == null || input.getSoLuongThucTe() < 0) {
-                throw new BusinessException("Số lượng thực tế kiểm đếm của " + maVt + " phải >= 0");
+                throw new BusinessException("Số lượng thực tế kiểm đếm của " + maVt + " phải >= 0", HttpStatus.BAD_REQUEST);
             }
-            phienKiemKeDAM.updateMucKiemKeCount(maPhien, maVt, input.getSoLuongThucTe(), input.getLyDoChenhLech());
+            String reason = normalizeOptionalReason(input.getLyDoChenhLech());
+            phienKiemKeDAM.updateMucKiemKeCount(maPhien, maVt, input.getSoLuongThucTe(), reason);
         }
 
         phienKiemKeDAM.updateTrangThai(maPhien, TrangThaiKiemKe.CHO_DUYET_KQ.name(), null);
@@ -199,13 +221,20 @@ public class KiemKeService {
         Set<String> validMaVt = phien.getItems().stream()
                 .map(MucKiemKe::getMaVt)
                 .collect(Collectors.toSet());
+        Set<String> seenMaVt = new HashSet<>();
 
         for (CapNhatKiemDemRequest.MucKiemDemInput input : request.getItems()) {
-            String maVt = input.getMaVt().trim();
-            if (!validMaVt.contains(maVt)) {
-                throw new BusinessException("Vật tư " + maVt + " không nằm trong danh sách kiểm kê của phiên " + maPhien);
+            if (input == null || input.getMaVt() == null || input.getMaVt().isBlank()) {
+                throw new BusinessException("Mã vật tư giải trình không được để trống", HttpStatus.BAD_REQUEST);
             }
-            String reason = input.getLyDoChenhLech() != null ? input.getLyDoChenhLech().trim() : null;
+            String maVt = input.getMaVt().trim();
+            if (!seenMaVt.add(maVt)) {
+                throw new BusinessException("Danh sách giải trình bị trùng mã vật tư: " + maVt, HttpStatus.BAD_REQUEST);
+            }
+            if (!validMaVt.contains(maVt)) {
+                throw new BusinessException("Vật tư " + maVt + " không nằm trong danh sách kiểm kê của phiên " + maPhien, HttpStatus.BAD_REQUEST);
+            }
+            String reason = normalizeOptionalReason(input.getLyDoChenhLech());
             phienKiemKeDAM.updateMucKiemKeExplanation(maPhien, maVt, reason);
         }
 
@@ -289,8 +318,11 @@ public class KiemKeService {
         List<MucKiemKe> thieuItems = new ArrayList<>();
 
         for (MucKiemKe item : phien.getItems()) {
-            int soSach = item.getSoLuongSoSach() != null ? item.getSoLuongSoSach() : 0;
-            int thucTe = item.getSoLuongThucTe() != null ? item.getSoLuongThucTe() : 0;
+            if (item.getSoLuongSoSach() == null || item.getSoLuongThucTe() == null) {
+                throw new BusinessException("Vật tư " + item.getMaVt() + " chưa có đầy đủ số liệu sổ sách/thực tế để phê duyệt");
+            }
+            int soSach = item.getSoLuongSoSach();
+            int thucTe = item.getSoLuongThucTe();
             int delta = thucTe - soSach;
             if (delta != 0) {
                 // BR28: Mọi chênh lệch đều bắt buộc phải có lý do giải trình hợp lệ
@@ -433,18 +465,22 @@ public class KiemKeService {
         sb.append('\uFEFF');
         sb.append(String.join(",", headers)).append('\n');
         for (List<Object> row : rows) {
-            sb.append(row.stream().map(v -> csvEscape(String.valueOf(v))).collect(Collectors.joining(","))).append('\n');
+            sb.append(row.stream().map(v -> {
+                if (v instanceof Number) {
+                    return String.valueOf(v);
+                }
+                return XlsxExportHelper.escapeCsvCell(v != null ? String.valueOf(v) : "");
+            }).collect(Collectors.joining(","))).append('\n');
         }
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    private String csvEscape(String value) {
-        if (value == null) {
-            return "";
+    private String normalizeOptionalReason(String reason) {
+        if (reason == null) {
+            return null;
         }
-        boolean needsQuotes = value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r");
-        String escaped = value.replace("\"", "\"\"");
-        return needsQuotes ? "\"" + escaped + "\"" : escaped;
+        String trimmed = reason.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private String resolveActorMaNv(String actorUsername) {

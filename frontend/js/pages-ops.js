@@ -168,7 +168,7 @@
                 </select>
               </div>
               <div class="form-group hidden" id="pnk-src-wrap">
-                <label>Kho nguồn (khi chuyển kho đến)</label>
+                <label>Kho nguồn (khi chuyển kho đến) *</label>
                 <select name="maKhoNguon" id="pnk-src-kho" class="form-control">
                   <option value="">-- Chọn kho nguồn --</option>
                   ${warehouses.map((w) => `<option value="${A(w.maKho)}">${E(w.maKho)} - ${E(w.tenKho)}</option>`).join('')}
@@ -235,9 +235,16 @@
           document.getElementById('pnk-save').addEventListener('click', async () => {
             const form = document.getElementById('pnk-form');
             if (!form.reportValidity()) return;
-            if (reasonSel.value === 'CHUYEN_KHO_DEN' && !document.getElementById('pnk-src-kho').value) {
-              Ui.toast('warning', 'Thiếu kho nguồn (BR14)', 'Nhập điều chuyển bắt buộc chọn kho nguồn');
-              return;
+            const srcKho = document.getElementById('pnk-src-kho').value;
+            if (reasonSel.value === 'CHUYEN_KHO_DEN') {
+              if (!srcKho) {
+                Ui.toast('warning', 'Thiếu kho nguồn (BR14)', 'Nhập điều chuyển bắt buộc chọn kho nguồn');
+                return;
+              }
+              if (srcKho === khoSel.value) {
+                Ui.toast('warning', 'Trùng kho', 'Kho nhập và kho nguồn không được trùng nhau');
+                return;
+              }
             }
             const itemRows = Array.from(linesEl.querySelectorAll('.pnk-line-row')).map((r) => ({
               maVt: r.querySelector('.pnk-vt').value,
@@ -492,7 +499,7 @@
             </div>
 
             <div id="pxk-dest-kho-wrap" class="form-group hidden">
-              <label>Kho nhận điều chuyển</label>
+              <label>Kho nhận điều chuyển *</label>
               <select name="maKhoNhan" id="pxk-dest-kho" class="form-control">
                 <option value="">-- Chọn kho nhận --</option>
                 ${warehouses.map((w) => `<option value="${A(w.maKho)}">${E(w.maKho)} - ${E(w.tenKho)}</option>`).join('')}
@@ -510,7 +517,7 @@
             </div>
             <div id="pxk-lines"></div>
 
-            <label class="flex items-center gap-8 mt-12" style="cursor:pointer">
+            <label class="flex items-center gap-8 mt-12" id="pxk-sign-wrap" style="cursor:pointer">
               <input type="checkbox" id="pxk-sign-now"> Ký xác nhận bàn giao hai bên ngay (chuyển YC sang <code>HOAN_THANH</code>)
             </label>
           </form>
@@ -536,14 +543,16 @@
           function addLine(prefill) {
             const row = document.createElement('div');
             row.className = 'form-grid-4 mb-8 pxk-line-row';
+            const approvedQty = prefill ? (Number(prefill.soLuongDuyet) || 0) : 1;
+            const exportQty = prefill ? Math.max(1, Number(prefill.soLuongDuyet) || 1) : 1;
             row.innerHTML = `
               <select class="form-control pxk-vt" required>
                 ${items.map((it) => `<option value="${A(it.maVt)}" ${prefill && prefill.maVt === it.maVt ? 'selected' : ''}>${E(it.maVt)} - ${E(it.tenVt)}</option>`).join('')}
               </select>
               <select class="form-control pxk-loc">${locOptionsHtml(khoSel.value)}</select>
-              <input type="number" min="0" value="${prefill ? prefill.soLuongDuyet : 1}" class="form-control pxk-duyet" title="Số lượng duyệt" placeholder="SL duyệt">
+              <input type="number" min="0" value="${approvedQty}" class="form-control pxk-duyet" title="Số lượng duyệt" placeholder="SL duyệt">
               <div class="flex gap-8">
-                <input type="number" min="1" value="${prefill ? prefill.soLuongDuyet : 1}" class="form-control pxk-xuat" title="SL thực xuất" placeholder="Thực xuất" required>
+                <input type="number" min="1" value="${exportQty}" class="form-control pxk-xuat" title="SL thực xuất" placeholder="Thực xuất" required>
                 <button type="button" class="btn btn-outline btn-sm text-danger pxk-rm">&times;</button>
               </div>
             `;
@@ -555,10 +564,16 @@
 
           addLine(null);
 
+          const signWrap = document.getElementById('pxk-sign-wrap');
+          const signCheckbox = document.getElementById('pxk-sign-now');
           reasonSel.addEventListener('change', () => {
             const r = reasonSel.value;
             ycWrap.classList.toggle('hidden', r !== 'CAP_PHAT_NOI_BO');
             destKhoWrap.classList.toggle('hidden', r !== 'CHUYEN_KHO_DI');
+            signWrap.classList.toggle('hidden', r !== 'CAP_PHAT_NOI_BO');
+            if (r !== 'CAP_PHAT_NOI_BO') {
+              signCheckbox.checked = false;
+            }
           });
 
           ycSel.addEventListener('change', async () => {
@@ -568,6 +583,8 @@
               const detail = await Api.getRequest(maYc);
               if (detail.maKhoDuyet) {
                 khoSel.value = detail.maKhoDuyet;
+                const opts = locOptionsHtml(khoSel.value);
+                linesEl.querySelectorAll('.pxk-loc').forEach((s) => { s.innerHTML = opts; });
               }
               if (detail.maPhongBan) pbSel.value = detail.maPhongBan;
               const approvedLines = (detail.chiTiet || []).filter((c) => Number(c.soLuongDuyet) > 0);
@@ -596,9 +613,16 @@
               Ui.toast('warning', 'Thiếu yêu cầu (BR22)', 'Xuất cấp phát nội bộ bắt buộc chọn Yêu cầu đã duyệt');
               return;
             }
-            if (lyDo === 'CHUYEN_KHO_DI' && !document.getElementById('pxk-dest-kho').value) {
-              Ui.toast('warning', 'Thiếu kho nhận (BR14)', 'Xuất điều chuyển bắt buộc chọn kho nhận');
-              return;
+            const destKho = document.getElementById('pxk-dest-kho').value;
+            if (lyDo === 'CHUYEN_KHO_DI') {
+              if (!destKho) {
+                Ui.toast('warning', 'Thiếu kho nhận (BR14)', 'Xuất điều chuyển bắt buộc chọn kho nhận');
+                return;
+              }
+              if (destKho === khoSel.value) {
+                Ui.toast('warning', 'Trùng kho', 'Kho xuất và kho nhận không được trùng nhau');
+                return;
+              }
             }
             const itemRows = Array.from(linesEl.querySelectorAll('.pxk-line-row')).map((r) => ({
               maVt: r.querySelector('.pxk-vt').value,
@@ -685,7 +709,7 @@
                     ${a.trangThai === 'MOI_TAO' && isMgr ? `<button type="button" class="btn btn-primary btn-sm btn-start-audit" data-id="${A(a.maPhien)}">Bắt đầu</button>` : ''}
                     ${a.trangThai === 'DANG_KIEM_DEM' && canCount ? `<button type="button" class="btn btn-warning btn-sm btn-blind-count" data-id="${A(a.maPhien)}">Phiếu kiểm đếm mù</button>` : ''}
                     ${(a.trangThai === 'MOI_TAO' || a.trangThai === 'DANG_KIEM_DEM') && isMgr ? `<button type="button" class="btn btn-outline btn-sm text-danger btn-cancel-audit" data-id="${A(a.maPhien)}">Hủy</button>` : ''}
-                    <button type="button" class="btn btn-outline btn-sm btn-audit-detail" data-id="${A(a.maPhien)}">${a.trangThai === 'CHO_DUYET_KQ' && isMgr ? 'Đối soát &amp; Duyệt' : 'Chi tiết'}</button>
+                    ${(isMgr || a.trangThai !== 'DANG_KIEM_DEM') ? `<button type="button" class="btn btn-outline btn-sm btn-audit-detail" data-id="${A(a.maPhien)}">${a.trangThai === 'CHO_DUYET_KQ' && isMgr ? 'Đối soát &amp; Duyệt' : 'Chi tiết'}</button>` : ''}
                   </td>
                 </tr>
               `).join('')}
@@ -743,9 +767,11 @@
       });
     }
 
-    async function openAuditModal(maPhien, blindMode) {
+    async function openAuditModal(maPhien, requestedBlindMode) {
       try {
-        const audit = await Api.getAudit(maPhien, blindMode);
+        const useBlindQuery = Boolean(requestedBlindMode) || !isMgr;
+        const audit = await Api.getAudit(maPhien, useBlindQuery);
+        const blindMode = Boolean(requestedBlindMode) || (!isMgr && audit.trangThai === 'DANG_KIEM_DEM');
         const items = audit.items || [];
         const pcbCodes = audit.phieuCanBangCodes || [];
         const editable = audit.trangThai === 'DANG_KIEM_DEM' && canCount;
@@ -777,15 +803,17 @@
                 </thead>
                 <tbody id="audit-items-body">
                   ${items.map((it) => {
-                    const delta = it.chenhLech != null ? it.chenhLech : (it.soLuongSoSach != null ? (it.soLuongThucTe - it.soLuongSoSach) : null);
-                    const deltaBadge = delta === null ? '' : delta === 0 ? Ui.renderBadge('KHOP') : delta > 0 ? `<span class="badge badge-info">+${delta}</span>` : `<span class="badge badge-danger">${delta}</span>`;
+                    const rawDelta = it.chenhLech != null ? it.chenhLech : (it.soLuongSoSach != null ? (Number(it.soLuongThucTe || 0) - Number(it.soLuongSoSach || 0)) : null);
+                    const delta = rawDelta === null ? null : Number(rawDelta);
+                    const deltaBadge = (delta === null || Number.isNaN(delta)) ? '' : delta === 0 ? Ui.renderBadge('KHOP') : delta > 0 ? `<span class="badge badge-info">+${Ui.formatNumber(delta)}</span>` : `<span class="badge badge-danger">${Ui.formatNumber(delta)}</span>`;
+                    const actualQty = it.soLuongThucTe != null ? (Number(it.soLuongThucTe) || 0) : 0;
                     return `
                       <tr data-vt="${A(it.maVt)}">
                         <td class="mono fw-600">${E(it.maVt)}</td>
                         <td>${E(it.tenVt || it.maVt)}</td>
                         ${blindMode ? '' : `<td class="text-right mono">${it.soLuongSoSach != null ? Ui.formatNumber(it.soLuongSoSach) : '—'}</td>`}
                         <td class="text-right">
-                          ${editable ? `<input type="number" min="0" value="${it.soLuongThucTe != null ? it.soLuongThucTe : 0}" class="form-control text-right aud-qty">` : `<span class="fw-700">${Ui.formatNumber(it.soLuongThucTe)}</span>`}
+                          ${editable ? `<input type="number" min="0" value="${actualQty}" class="form-control text-right aud-qty">` : `<span class="fw-700">${Ui.formatNumber(it.soLuongThucTe)}</span>`}
                         </td>
                         ${blindMode ? '' : `<td class="text-right">${deltaBadge}</td>`}
                         <td>
@@ -817,7 +845,7 @@
                   <div><strong>Trạng thái:</strong> ${E(audit.trangThai)}</div>
                 </div>
                 <table><thead><tr><th>Mã VT</th><th>Tên vật tư</th>${blindMode ? '' : '<th class="text-right">SL Sổ sách</th>'}<th class="text-right">SL Thực tế</th>${blindMode ? '' : '<th class="text-right">Lệch</th>'}<th>Giải trình</th></tr></thead>
-                <tbody>${items.map((it) => `<tr><td class="mono">${E(it.maVt)}</td><td>${E(it.tenVt || it.maVt)}</td>${blindMode ? '' : `<td class="text-right">${Ui.formatNumber(it.soLuongSoSach)}</td>`}<td class="text-right">${blindMode ? '' : Ui.formatNumber(it.soLuongThucTe)}</td>${blindMode ? '' : `<td class="text-right">${it.chenhLech != null ? it.chenhLech : ''}</td>`}<td>${E(it.lyDoChenhLech || '')}</td></tr>`).join('')}</tbody></table>`
+                <tbody>${items.map((it) => `<tr><td class="mono">${E(it.maVt)}</td><td>${E(it.tenVt || it.maVt)}</td>${blindMode ? '' : `<td class="text-right">${Ui.formatNumber(it.soLuongSoSach)}</td>`}<td class="text-right">${blindMode ? '' : Ui.formatNumber(it.soLuongThucTe)}</td>${blindMode ? '' : `<td class="text-right">${it.chenhLech != null ? Ui.formatNumber(it.chenhLech) : ''}</td>`}<td>${E(it.lyDoChenhLech || '')}</td></tr>`).join('')}</tbody></table>`
               );
             });
             const xlsxBtn = document.getElementById('aud-xlsx');
@@ -833,11 +861,25 @@
             }
             if (editable) {
               document.getElementById('aud-save-counts').addEventListener('click', async () => {
-                const countItems = Array.from(document.querySelectorAll('#audit-items-body tr')).map((tr) => ({
-                  maVt: tr.getAttribute('data-vt'),
-                  soLuongThucTe: Number(tr.querySelector('.aud-qty').value || 0),
-                  lyDoChenhLech: tr.querySelector('.aud-reason').value.trim()
-                }));
+                const rows = Array.from(document.querySelectorAll('#audit-items-body tr'));
+                if (rows.length === 0) {
+                  Ui.toast('warning', 'Không có vật tư', 'Phiên kiểm kê chưa có danh sách vật tư để ghi nhận');
+                  return;
+                }
+                const countItems = [];
+                for (const tr of rows) {
+                  const rawQty = tr.querySelector('.aud-qty').value.trim();
+                  const qty = Number(rawQty);
+                  if (rawQty === '' || !Number.isFinite(qty) || qty < 0) {
+                    Ui.toast('warning', 'Số lượng không hợp lệ', `Vui lòng nhập số lượng thực tế >= 0 cho ${tr.getAttribute('data-vt')}`);
+                    return;
+                  }
+                  countItems.push({
+                    maVt: tr.getAttribute('data-vt'),
+                    soLuongThucTe: qty,
+                    lyDoChenhLech: tr.querySelector('.aud-reason').value.trim()
+                  });
+                }
                 try {
                   await Api.updateAuditCounts(maPhien, { items: countItems });
                   Ui.closeModal(true);
@@ -856,8 +898,13 @@
                 }));
               }
               document.getElementById('aud-save-reasons').addEventListener('click', async () => {
+                const explanations = collectExplanations();
+                if (explanations.length === 0) {
+                  Ui.toast('warning', 'Không có dữ liệu', 'Phiên kiểm kê không có dòng vật tư');
+                  return;
+                }
                 try {
-                  await Api.updateAuditExplanations(maPhien, { items: collectExplanations() });
+                  await Api.updateAuditExplanations(maPhien, { items: explanations });
                   Ui.toast('success', 'Đã lưu giải trình', `Đã cập nhật giải trình chênh lệch cho ${maPhien}`);
                 } catch (err) {
                   Ui.toast('danger', 'Lỗi lưu giải trình', err.message);
@@ -875,7 +922,10 @@
               });
               document.getElementById('aud-approve').addEventListener('click', async () => {
                 try {
-                  await Api.updateAuditExplanations(maPhien, { items: collectExplanations() });
+                  const explanations = collectExplanations();
+                  if (explanations.length > 0) {
+                    await Api.updateAuditExplanations(maPhien, { items: explanations });
+                  }
                   const approved = await Api.approveAudit(maPhien);
                   Ui.closeModal(true);
                   const pcbs = (approved && approved.phieuCanBangCodes) || [];
@@ -1283,14 +1333,18 @@
   let lastScanCode = 'VT-GIAY-A4';
 
   async function renderPdaMode(container, ctx) {
+    const canImport = hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_STAFF', 'ROLE_WAREHOUSE_MGR']);
+    const canExport = hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_STAFF', 'ROLE_WAREHOUSE_MGR', 'ROLE_DEPT_STAFF']);
+    const canAudit = hasAnyRole(ctx.user, ['ROLE_WAREHOUSE_MGR', 'ROLE_WAREHOUSE_STAFF']);
+
     const [warehouses, items, stocks, audits] = await Promise.all([
       Api.getWarehouses().then(Ui.extractList).catch(() => []),
       Api.getItems().then(Ui.extractList).catch(() => []),
       Api.getStocks().then(Ui.extractList).catch(() => []),
-      Api.getAudits().then(Ui.extractList).catch(() => [])
+      canAudit ? Api.getAudits().then(Ui.extractList).catch(() => []) : Promise.resolve([])
     ]);
 
-    const activeAudit = audits.find((a) => a.trangThai === 'DANG_KIEM_DEM');
+    const activeAudit = canAudit ? audits.find((a) => a.trangThai === 'DANG_KIEM_DEM') : null;
 
     function findMatches(query) {
       const q = String(query || '').trim().toUpperCase();
@@ -1350,10 +1404,12 @@
               `;
             }).join('')}
           </div>
-          <div class="pda-action-grid mt-12">
-            <button type="button" class="btn btn-outline" data-nav="imports">${Ui.icon('import')} Nhập kho</button>
-            <button type="button" class="btn btn-outline" data-nav="exports">${Ui.icon('export')} Xuất kho</button>
-          </div>
+          ${(canImport || canExport) ? `
+            <div class="pda-action-grid mt-12">
+              ${canImport ? `<button type="button" class="btn btn-outline" data-nav="imports">${Ui.icon('import')} Nhập kho</button>` : ''}
+              ${canExport ? `<button type="button" class="btn btn-outline" data-nav="exports">${Ui.icon('export')} Xuất kho</button>` : ''}
+            </div>
+          ` : ''}
         </div>
       ` : locMatch ? `
         <div class="pda-shell-card mb-12">

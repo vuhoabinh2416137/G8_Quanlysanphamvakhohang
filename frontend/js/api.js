@@ -104,6 +104,33 @@
     return payload;
   }
 
+  function parseContentDispositionFilename(disp, fallbackName) {
+    let filename = fallbackName || 'bao-cao.csv';
+    if (!disp) return filename;
+
+    let raw = '';
+    const extMatch = /filename\*\s*=\s*(?:UTF-8''|utf-8'')?"?([^";\r\n]+)"?/i.exec(disp);
+    if (extMatch && extMatch[1]) {
+      raw = extMatch[1].trim();
+    } else {
+      const basicMatch = /filename\s*=\s*"?([^";\r\n]+)"?/i.exec(disp);
+      if (basicMatch && basicMatch[1]) {
+        raw = basicMatch[1].trim();
+      }
+    }
+
+    if (raw) {
+      try {
+        raw = decodeURIComponent(raw);
+      } catch (_) {
+        // Keep raw filename if not valid percent-encoding
+      }
+      const sanitized = raw.replace(/[\\/:*?"<>|\r\n]+/g, '_').trim();
+      if (sanitized) filename = sanitized;
+    }
+    return filename;
+  }
+
   async function downloadFile(path, params, fallbackName) {
     const url = `${BASE_URL}${path}${buildQuery(params)}`;
     const headers = {};
@@ -112,11 +139,21 @@
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const res = await fetch(url, { method: 'GET', headers });
+    let res;
+    try {
+      res = await fetch(url, { method: 'GET', headers });
+    } catch (_) {
+      const err = new Error('Không thể kết nối tới máy chủ API');
+      err.status = 0;
+      throw err;
+    }
+
     if (res.status === 401) {
       setToken('');
       if (unauthorizedHandler) unauthorizedHandler();
-      throw new Error('Phiên đăng nhập đã hết hạn');
+      const err = new Error('Phiên đăng nhập đã hết hạn');
+      err.status = 401;
+      throw err;
     }
     if (!res.ok) {
       let msg = `Không thể xuất tệp (${res.status})`;
@@ -126,18 +163,13 @@
       } catch (_) {
         // Ignore parse failure
       }
-      throw new Error(msg);
+      const err = new Error(msg);
+      err.status = res.status;
+      throw err;
     }
 
     const blob = await res.blob();
-    let filename = fallbackName || 'bao-cao.csv';
-    const disp = res.headers.get('Content-Disposition');
-    if (disp) {
-      const match = /filename\*?=(?:UTF-8'')?"?([^";\n]+)"?/i.exec(disp);
-      if (match && match[1]) {
-        filename = decodeURIComponent(match[1].trim());
-      }
-    }
+    const filename = parseContentDispositionFilename(res.headers.get('Content-Disposition'), fallbackName);
 
     const objUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
